@@ -793,6 +793,64 @@ class UtilTest extends TestCase
         self::assertSame('second', $schema->title);
     }
 
+    public function testMergeDocumentAddsThenMergesTheExternalDocs(): void
+    {
+        $specification = new Specification();
+
+        Util::mergeDocument($specification, ['externalDocs' => ['url' => 'https://example.com']]);
+        Util::mergeDocument($specification, ['externalDocs' => ['url' => 'https://example.org', 'description' => 'More']]);
+
+        self::assertCount(1, $specification->externalDocs);
+        self::assertSame('https://example.com', $specification->externalDocs[0]->url);
+        self::assertSame('More', $specification->externalDocs[0]->description);
+    }
+
+    public function testMergeDocumentMergesThePathLevelFields(): void
+    {
+        $specification = new Specification();
+
+        Util::mergeDocument($specification, ['paths' => ['/foo' => ['summary' => 'Foo']]]);
+        Util::mergeDocument($specification, ['paths' => ['/foo' => ['summary' => 'Bar', 'description' => 'All about foo']]]);
+
+        $pathItem = Util::getPathItem($specification, '/foo');
+        self::assertSame('Foo', $pathItem->summary);
+        self::assertSame('All about foo', $pathItem->description);
+    }
+
+    public function testMergeNormalizesDecodedObjects(): void
+    {
+        $schema = new OA\Schema();
+        $decoded = json_decode('{"type": "integer", "example": 7}', false, 512, \JSON_THROW_ON_ERROR);
+
+        Util::merge($schema, ['allOf' => [$decoded]]);
+
+        self::assertInstanceOf(OA\Schema::class, $schema->allOf[0]);
+        self::assertSame('integer', $schema->allOf[0]->type);
+        self::assertSame(7, $schema->allOf[0]->example);
+    }
+
+    public function testMergeKeepsOrReplacesListsThatAreNeitherAttributesNorScalars(): void
+    {
+        $schema = new OA\Schema(example: [[1, 2]]);
+
+        Util::merge($schema, new OA\Schema(example: [[3, 4]]));
+        self::assertSame([[1, 2]], $schema->example);
+
+        Util::merge($schema, new OA\Schema(example: [[3, 4]]), true);
+        self::assertSame([[3, 4]], $schema->example);
+    }
+
+    public function testMergeCompletesOrReplacesMaps(): void
+    {
+        $schema = new OA\Schema(example: ['a' => 1, 'b' => 2]);
+
+        Util::merge($schema, new OA\Schema(example: ['b' => 3, 'c' => 4]));
+        self::assertSame(['a' => 1, 'b' => 2, 'c' => 4], $schema->example);
+
+        Util::merge($schema, new OA\Schema(example: ['b' => 5]), true);
+        self::assertSame(['a' => 1, 'b' => 5, 'c' => 4], $schema->example);
+    }
+
     public function testMergeArrayIntoPropertyMergesItsSchema(): void
     {
         $property = new OA\Property(property: 'foo');

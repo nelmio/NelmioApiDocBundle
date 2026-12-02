@@ -26,9 +26,6 @@ final class AttributeReader extends AttributeFactory
 {
     /**
      * The class of the deprecated swagger-php classic attributes and annotations, which the bundle does not read.
-     */
-    /**
-     * Base class of the swagger-php classic annotations and attributes (deprecated, not read anymore).
      *
      * @internal
      */
