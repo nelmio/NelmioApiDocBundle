@@ -11,9 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\TypeDescriber;
 
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\TypeIdentifier;
@@ -30,7 +28,8 @@ final class DictionaryDescriber implements TypeDescriberInterface, TypeDescriber
     public function describe(Type $type, Schema $schema, array $context = []): void
     {
         $schema->type = 'object';
-        $additionalProperties = Util::getChild($schema, OA\AdditionalProperties::class);
+        $additionalProperties = $schema->additionalProperties instanceof Schema ? $schema->additionalProperties : new Schema();
+        $schema->additionalProperties = $additionalProperties;
 
         $this->describer->describe($type->getCollectionValueType(), $additionalProperties, $context);
     }

@@ -14,16 +14,14 @@ namespace Nelmio\ApiDocBundle\Tests\TypeDescriber;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\TypeDescriber\ChainDescriber;
 use Nelmio\ApiDocBundle\TypeDescriber\NullableDescriber;
 use Nelmio\ApiDocBundle\TypeDescriber\StoppableTypeDescriberInterface;
 use Nelmio\ApiDocBundle\TypeDescriber\TypeDescriberAwareInterface;
 use Nelmio\ApiDocBundle\TypeDescriber\TypeDescriberAwareTrait;
 use Nelmio\ApiDocBundle\TypeDescriber\TypeDescriberInterface;
-use OpenApi\Annotations\OpenApi;
-use OpenApi\Annotations\Schema;
-use OpenApi\Generator;
+use OpenApi\Spec\Schema;
+use OpenApi\Specification;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Type;
 
@@ -49,7 +47,7 @@ class ChainDescriberTest extends TestCase
             $this->createDescriber('second'),
         ]);
 
-        $chain->describe(Type::string(), new Schema([]));
+        $chain->describe(Type::string(), new Schema());
 
         self::assertSame(['first', 'second'], $this->log->getArrayCopy());
     }
@@ -61,7 +59,7 @@ class ChainDescriberTest extends TestCase
             $this->createDescriber('later'),
         ]);
 
-        $chain->describe(Type::string(), new Schema([]));
+        $chain->describe(Type::string(), new Schema());
 
         self::assertSame(['stoppable'], $this->log->getArrayCopy());
     }
@@ -73,7 +71,7 @@ class ChainDescriberTest extends TestCase
             $this->createDescriber('later'),
         ]);
 
-        $chain->describe(Type::string(), new Schema([]));
+        $chain->describe(Type::string(), new Schema());
 
         self::assertSame(['later'], $this->log->getArrayCopy());
     }
@@ -85,7 +83,7 @@ class ChainDescriberTest extends TestCase
             $this->createStoppableDescriber('stoppable'),
         ]);
 
-        $chain->describe(Type::string(), new Schema([]));
+        $chain->describe(Type::string(), new Schema());
 
         self::assertSame(['first', 'stoppable'], $this->log->getArrayCopy());
     }
@@ -97,7 +95,7 @@ class ChainDescriberTest extends TestCase
             new NullableDescriber(),
         ]);
 
-        $schema = new Schema([]);
+        $schema = new Schema();
         $chain->describe(Type::nullable(Type::string()), $schema);
 
         self::assertSame(['describer'], $this->log->getArrayCopy());
@@ -111,11 +109,11 @@ class ChainDescriberTest extends TestCase
             new NullableDescriber(),
         ]);
 
-        $schema = new Schema([]);
+        $schema = new Schema();
         $chain->describe(Type::nullable(Type::string()), $schema);
 
         self::assertSame(['stoppable'], $this->log->getArrayCopy());
-        self::assertSame(Generator::UNDEFINED, $schema->nullable);
+        self::assertNull($schema->nullable);
     }
 
     public function testSupportsReturnsTrueWhenOnlyALaterDescriberMatches(): void
@@ -164,11 +162,11 @@ class ChainDescriberTest extends TestCase
             }
         };
 
-        $modelRegistry = new ModelRegistry([], new OpenApi(['_context' => Util::createContext()]));
+        $modelRegistry = new ModelRegistry([], new Specification());
 
         $chain = new ChainDescriber([$describer]);
         $chain->setModelRegistry($modelRegistry);
-        $chain->describe(Type::string(), new Schema([]));
+        $chain->describe(Type::string(), new Schema());
 
         self::assertSame($modelRegistry, $describer->injectedModelRegistry);
         self::assertSame($chain, $describer->injectedDescriber);

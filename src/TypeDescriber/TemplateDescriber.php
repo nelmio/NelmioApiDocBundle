@@ -11,7 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\TypeDescriber;
 
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\TemplateType;
 

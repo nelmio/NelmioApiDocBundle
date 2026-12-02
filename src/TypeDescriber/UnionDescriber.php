@@ -11,9 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\TypeDescriber;
 
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations\Schema;
-use OpenApi\Generator;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\UnionType;
 use Symfony\Component\TypeInfo\TypeIdentifier;
@@ -40,15 +38,9 @@ final class UnionDescriber implements TypeDescriberInterface, TypeDescriberAware
             return;
         }
 
-        $weakContext = Util::createWeakContext($schema->_context);
         foreach ($innerTypes as $innerType) {
-            if (Generator::UNDEFINED === $schema->oneOf) {
-                $schema->oneOf = [];
-            }
-
-            $schema->oneOf[] = $childSchema = new Schema([
-                '_context' => $weakContext,
-            ]);
+            $schema->oneOf ??= [];
+            $schema->oneOf[] = $childSchema = new Schema();
 
             $this->describer->describe($innerType, $childSchema, $context);
         }

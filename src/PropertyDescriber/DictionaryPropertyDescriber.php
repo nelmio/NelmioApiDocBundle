@@ -13,8 +13,7 @@ namespace Nelmio\ApiDocBundle\PropertyDescriber;
 
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\PropertyInfo\Type;
 
 final class DictionaryPropertyDescriber implements PropertyDescriberInterface, ModelRegistryAwareInterface, PropertyDescriberAwareInterface
@@ -28,8 +27,8 @@ final class DictionaryPropertyDescriber implements PropertyDescriberInterface, M
     public function describe(array $types, OA\Schema $property, array $context = []): void
     {
         $property->type = 'object';
-        /** @var OA\AdditionalProperties $additionalProperties */
-        $additionalProperties = Util::getChild($property, OA\AdditionalProperties::class);
+        $additionalProperties = $property->additionalProperties instanceof OA\Schema ? $property->additionalProperties : new OA\Schema();
+        $property->additionalProperties = $additionalProperties;
 
         $this->propertyDescriber->describe($types[0]->getCollectionValueTypes(), $additionalProperties, $context);
     }

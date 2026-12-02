@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\PropertyDescriber;
 
 use Nelmio\ApiDocBundle\PropertyDescriber\DateTimePropertyDescriber;
-use OpenApi\Attributes\Property;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
@@ -20,7 +20,7 @@ use Symfony\Component\PropertyInfo\Type as LegacyType;
 class DateTimePropertyDescriberTest extends TestCase
 {
     private DateTimePropertyDescriber $describer;
-    private Property $property;
+    private Schema $property;
     /**
      * @var LegacyType[]
      */
@@ -32,7 +32,7 @@ class DateTimePropertyDescriberTest extends TestCase
             self::markTestSkipped(LegacyType::class.' class does not exist.');
         }
         $this->describer = new DateTimePropertyDescriber();
-        $this->property = new Property();
+        $this->property = new Schema();
         $this->types = [new LegacyType(LegacyType::BUILTIN_TYPE_OBJECT, false, \DateTimeImmutable::class)];
     }
 
