@@ -13,7 +13,6 @@ namespace Nelmio\ApiDocBundle\Render\Html;
 
 use Nelmio\ApiDocBundle\Render\OpenApiRenderer;
 use Nelmio\ApiDocBundle\Render\RenderOpenApi;
-use OpenApi\Annotations\OpenApi;
 use Twig\Environment;
 
 /**
@@ -36,7 +35,7 @@ class HtmlOpenApiRenderer implements OpenApiRenderer
         return RenderOpenApi::HTML;
     }
 
-    public function render(OpenApi $spec, array $options = []): string
+    public function render(array $spec, array $options = []): string
     {
         $options += $this->htmlConfig;
 
@@ -44,7 +43,7 @@ class HtmlOpenApiRenderer implements OpenApiRenderer
             return $this->twig->render(
                 '@NelmioApiDoc/Redocly/index.html.twig',
                 [
-                    'swagger_data' => ['spec' => json_decode($spec->toJson(), true)],
+                    'swagger_data' => ['spec' => $spec],
                     'assets_mode' => $options['assets_mode'],
                     'redocly_config' => $options['redocly_config'],
                 ]
@@ -55,7 +54,7 @@ class HtmlOpenApiRenderer implements OpenApiRenderer
             return $this->twig->render(
                 '@NelmioApiDoc/Scalar/index.html.twig',
                 [
-                    'swagger_data' => ['spec' => json_decode($spec->toJson(), true)],
+                    'swagger_data' => ['spec' => $spec],
                     'assets_mode' => $options['assets_mode'],
                     'scalar_config' => $options['scalar_config'],
                 ]
@@ -66,7 +65,7 @@ class HtmlOpenApiRenderer implements OpenApiRenderer
             return $this->twig->render(
                 '@NelmioApiDoc/Stoplight/index.html.twig',
                 [
-                    'swagger_data' => ['spec' => json_decode($spec->toJson(), true)],
+                    'swagger_data' => ['spec' => $spec],
                     'assets_mode' => $options['assets_mode'],
                     'stoplight_config' => $options['stoplight_config'],
                 ]
@@ -76,7 +75,7 @@ class HtmlOpenApiRenderer implements OpenApiRenderer
         return $this->twig->render(
             '@NelmioApiDoc/SwaggerUi/index.html.twig',
             [
-                'swagger_data' => ['spec' => json_decode($spec->toJson(), true)],
+                'swagger_data' => ['spec' => $spec],
                 'assets_mode' => $options['assets_mode'],
                 'swagger_ui_config' => $options['swagger_ui_config'],
             ]

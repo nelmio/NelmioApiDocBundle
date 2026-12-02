@@ -8,24 +8,29 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-
+namespace Nelmio\ApiDocBundle\Attribute;
 namespace Nelmio\ApiDocBundle\OpenApiPhp;
 
 use Nelmio\ApiDocBundle\Attribute\Model as ModelAnnotation;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
 use Nelmio\ApiDocBundle\Util\LegacyTypeConverter;
-use OpenApi\Analysis;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Contracts\AttributeInterface;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 
 /**
- * Resolves the path in SwaggerPhp annotation when needed.
+ * Replaces every #[Model] of a specification by a reference to the schema registered for it.
  *
  * @internal
  */
 final class ModelRegister
 {
+    private const MEDIA_TYPES = [
+        'json' => 'application/json',
+        'xml' => 'application/xml',
+    ];
+
     private ModelRegistry $modelRegistry;
 
     /** @var string[] */
@@ -41,69 +46,222 @@ final class ModelRegister
     }
 
     /**
+     * @param Specification|AttributeInterface|iterable<AttributeInterface> $subject
+     * @param string[]|null                                                $parentGroups
+     */
+    public function __invoke(Specification|AttributeInterface|iterable $subject, ?array $parentGroups = null): void
+    {
+        if ($subject instanceof Specification) {
+            foreach (['operations', 'pathItems', 'schemas', 'responses', 'parameters', 'requestBodies', 'headers', 'callbacks', 'mediaTypes'] as $bucket) {
+                $this->walkList($subject->{$bucket}, $parentGroups);
+            }
+
+            return;
+        }
+
+        if ($subject instanceof AttributeInterface) {
+            $this->walk($subject, $parentGroups);
+
+            return;
+        }
+
+        foreach ($subject as $attribute) {
+            $this->walk($attribute, $parentGroups);
+        }
+    }
+
+    /**
      * @param string[]|null $parentGroups
      */
-    public function __invoke(Analysis $analysis, ?array $parentGroups = null): void
+    public function register(ModelAnnotation $model, ?array $parentGroups = null): string
     {
-        foreach ($analysis->annotations as $annotation) {
-            // #[Model] using the ref field
-            if ($annotation instanceof OA\Schema && $annotation->ref instanceof ModelAnnotation) {
-                $model = $annotation->ref;
+        return $this->modelRegistry->register(new Model(
+            LegacyTypeConverter::createType($model->getType()),
+            $this->getGroups($model, $parentGroups),
+            $model->options,
+            $model->serializationContext,
+            $model->name,
+        ));
+    }
 
-                $annotation->ref = $this->modelRegistry->register(new Model(LegacyTypeConverter::createType($model->type), $this->getGroups($model, $parentGroups), $model->options, $model->serializationContext, $model->name));
+    /**
+     * @param string[]|null $parentGroups
+     */
+    private function walk(AttributeInterface $attribute, ?array $parentGroups): void
+    {
+        foreach (self::publicFields($attribute) as $field => $value) {
+            if ($value instanceof ModelAnnotation) {
+                if ('ref' === $field) {
+                    if (!$attribute instanceof OA\Schema) {
+                        throw new \InvalidArgumentException(\sprintf('Using #[Model] inside #[%s::$ref] is not allowed. You should use ::$ref with #[Schema] (or ::$schema with #[Property], #[Parameter], #[MediaType]), but within #[Response] or #[RequestBody] you should use ::$content: `#[Response(..., content: new Model())]`.', $attribute::class));
+                    }
 
-                // It is no longer an unmerged annotation
-                $this->detach($model, $annotation, $analysis);
+                    $attribute->ref = $this->register($value, $parentGroups);
 
-                continue;
-            }
-
-            // Misusage of ::$ref
-            if (($annotation instanceof OA\Response || $annotation instanceof OA\RequestBody) && $annotation->ref instanceof ModelAnnotation) {
-                throw new \InvalidArgumentException(\sprintf('Using #[Model] inside #[%s::$ref] is not allowed. You should use ::$ref with #[Property], #[Parameter], #[Schema], #[Items] but within #[Response] or #[RequestBody} You should use ::$content : `#[Response(..., content: new Model())]`.', $annotation::class));
-            }
-
-            // Implicit usages
-
-            // We don't use $ref for #[Responses], #[RequestBody] and #[Parameter] to respect semantics
-            // We don't replace these objects with the #[Model] found (we inject it in a subfield) whereas we do for @Schemas
-
-            $model = $this->getModel($annotation); // We check whether there is a #[Model] attribute nested
-            if (null === $model) {
-                continue;
-            }
-
-            if ($annotation instanceof OA\Response || $annotation instanceof OA\RequestBody) {
-                $properties = [
-                    '_context' => Util::createContext(['nested' => $annotation], $annotation->_context),
-                    'ref' => $this->modelRegistry->register(new Model(LegacyTypeConverter::createType($model->type), $this->getGroups($model, $parentGroups), $model->options, $model->serializationContext, $model->name)),
-                ];
-
-                foreach ($this->mediaTypes as $mediaType) {
-                    $this->createContentForMediaType($mediaType, $properties, $annotation, $analysis);
+                    continue;
                 }
-                $this->detach($model, $annotation, $analysis);
+
+                if ($attribute instanceof OA\MediaType && 'schema' === $field) {
+                    // handled by the holder of the media type
+                    continue;
+                }
+
+                $attribute->{$field} = new OA\Schema(ref: $this->register($value, $parentGroups));
 
                 continue;
             }
 
-            if (!$annotation instanceof OA\Parameter) {
-                throw new \InvalidArgumentException(\sprintf("#[Model] attribute can't be nested with an attribute of type @%s.", $annotation::class));
+            if ($value instanceof AttributeInterface) {
+                $this->walk($value, $parentGroups);
+
+                continue;
             }
 
-            if ($annotation->schema instanceof OA\Schema && 'array' === $annotation->schema->type) {
-                $annotationClass = OA\Items::class;
-            } else {
-                $annotationClass = OA\Schema::class;
+            if ('attachables' === $field && \is_array($value)) {
+                $attribute->attachables = $this->attachModels($attribute, $value, $parentGroups);
+
+                continue;
             }
 
-            $annotation->merge([new $annotationClass([
-                'ref' => $this->modelRegistry->register(new Model(LegacyTypeConverter::createType($model->type), $this->getGroups($model, $parentGroups), $model->options, $model->serializationContext, $model->name)),
-            ])]);
+            if (\is_array($value)) {
+                if ('content' === $field && ($attribute instanceof OA\Response || $attribute instanceof OA\RequestBody || $attribute instanceof OA\Parameter || $attribute instanceof OA\Header)) {
+                    $attribute->content = $this->expandContent($value, $parentGroups);
+                }
 
-            // It is no longer an unmerged annotation
-            $this->detach($model, $annotation, $analysis);
+                $attribute->{$field} = $this->walkArray($attribute->{$field}, $parentGroups);
+            }
         }
+    }
+
+    /**
+     * @param list<mixed>   $list
+     * @param string[]|null $parentGroups
+     */
+    private function walkList(array $list, ?array $parentGroups): void
+    {
+        foreach ($list as $item) {
+            if ($item instanceof AttributeInterface) {
+                $this->walk($item, $parentGroups);
+            }
+        }
+    }
+
+    /**
+     * @param array<mixed>  $values
+     * @param string[]|null $parentGroups
+     *
+     * @return array<mixed>
+     */
+    private function walkArray(array $values, ?array $parentGroups): array
+    {
+        foreach ($values as $key => $value) {
+            if ($value instanceof ModelAnnotation) {
+                $values[$key] = new OA\Schema(ref: $this->register($value, $parentGroups));
+            } elseif ($value instanceof AttributeInterface) {
+                $this->walk($value, $parentGroups);
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * A #[Model] given as an attachable of a response, a request body or a parameter describes its content.
+     *
+     * @param array<mixed>  $attachables
+     * @param string[]|null $parentGroups
+     *
+     * @return list<mixed>|null
+     */
+    private function attachModels(AttributeInterface $attribute, array $attachables, ?array $parentGroups): ?array
+    {
+        $remaining = [];
+        foreach ($attachables as $attachable) {
+            if (!$attachable instanceof ModelAnnotation) {
+                $remaining[] = $attachable;
+
+                continue;
+            }
+
+            $ref = $this->register($attachable, $parentGroups);
+
+            if ($attribute instanceof OA\Response || $attribute instanceof OA\RequestBody) {
+                foreach ($this->mediaTypes as $type) {
+                    if (!isset(self::MEDIA_TYPES[$type])) {
+                        throw new \InvalidArgumentException(\sprintf("#[Model] attribute is not compatible with the media types '%s'. It must be one of 'json' or 'xml'.", implode(',', $this->mediaTypes)));
+                    }
+
+                    $mediaType = Util::getMediaType($attribute, self::MEDIA_TYPES[$type]);
+                    $mediaType->schema ??= new OA\Schema();
+                    Util::modifyAnnotationValue($mediaType->schema, 'ref', $ref);
+                }
+
+                continue;
+            }
+
+            if (!$attribute instanceof OA\Parameter) {
+                throw new \InvalidArgumentException(\sprintf("#[Model] attribute can't be nested with an attribute of type @%s.", $attribute::class));
+            }
+
+            if ($attribute->schema instanceof OA\Schema && 'array' === $attribute->schema->type) {
+                $attribute->schema->items = new OA\Schema(ref: $ref);
+            } else {
+                $attribute->schema ??= new OA\Schema();
+                Util::modifyAnnotationValue($attribute->schema, 'ref', $ref);
+            }
+        }
+
+        // walk what remains (and what was just added)
+        foreach ($remaining as $attachable) {
+            if ($attachable instanceof AttributeInterface) {
+                $this->walk($attachable, $parentGroups);
+            }
+        }
+
+        return [] === $remaining ? null : $remaining;
+    }
+
+    /**
+     * A #[Model] given as the content of a response or a request body stands for one media type per
+     * configured media type.
+     *
+     * @param array<mixed>  $content
+     * @param string[]|null $parentGroups
+     *
+     * @return list<mixed>
+     */
+    private function expandContent(array $content, ?array $parentGroups): array
+    {
+        $expanded = [];
+        foreach ($content as $mediaType) {
+            if (!$mediaType instanceof OA\MediaType || !$mediaType->schema instanceof ModelAnnotation) {
+                $expanded[] = $mediaType;
+
+                continue;
+            }
+
+            $ref = $this->register($mediaType->schema, $parentGroups);
+
+            if (null !== $mediaType->mediaType) {
+                $mediaType->schema = new OA\Schema(ref: $ref);
+                $expanded[] = $mediaType;
+
+                continue;
+            }
+
+            foreach ($this->mediaTypes as $type) {
+                if (!isset(self::MEDIA_TYPES[$type])) {
+                    throw new \InvalidArgumentException(\sprintf("#[Model] attribute is not compatible with the media types '%s'. It must be one of 'json' or 'xml'.", implode(',', $this->mediaTypes)));
+                }
+
+                $copy = clone $mediaType;
+                $copy->mediaType = self::MEDIA_TYPES[$type];
+                $copy->schema = new OA\Schema(ref: $ref);
+                $expanded[] = $copy;
+            }
+        }
+
+        return $expanded;
     }
 
     /**
@@ -120,57 +278,14 @@ final class ModelRegister
         return array_merge($parentGroups ?? [], $model->groups);
     }
 
-    private function detach(ModelAnnotation $model, OA\AbstractAnnotation $annotation, Analysis $analysis): void
-    {
-        if (Generator::UNDEFINED !== $annotation->attachables) {
-            foreach ($annotation->attachables as $key => $attachable) {
-                if ($attachable === $model) {
-                    unset($annotation->attachables[$key]);
-
-                    break;
-                }
-            }
-        }
-
-        $analysis->annotations->offsetUnset($model);
-    }
-
-    private function getModel(OA\AbstractAnnotation $annotation): ?ModelAnnotation
-    {
-        if (Generator::UNDEFINED !== $annotation->attachables) {
-            foreach ($annotation->attachables as $attachable) {
-                if ($attachable instanceof ModelAnnotation) {
-                    return $attachable;
-                }
-            }
-        }
-
-        return null;
-    }
-
     /**
-     * @param mixed[] $properties
+     * @return array<string, mixed>
      */
-    private function createContentForMediaType(
-        string $type,
-        array $properties,
-        OA\AbstractAnnotation $annotation,
-        Analysis $analysis,
-    ): void {
-        switch ($type) {
-            case 'json':
-                $modelAnnotation = new OA\JsonContent($properties);
+    private static function publicFields(object $object): array
+    {
+        static $reader = null;
+        $reader ??= \Closure::bind(static fn (object $object): array => get_object_vars($object), null, null);
 
-                break;
-            case 'xml':
-                $modelAnnotation = new OA\XmlContent($properties);
-
-                break;
-            default:
-                throw new \InvalidArgumentException(\sprintf("#[Model] attribute is not compatible with the media types '%s'. It must be one of 'json' or 'xml'.", implode(',', $this->mediaTypes)));
-        }
-
-        $annotation->merge([$modelAnnotation]);
-        $analysis->addAnnotation($modelAnnotation, $properties['_context']);
+        return $reader($object);
     }
 }

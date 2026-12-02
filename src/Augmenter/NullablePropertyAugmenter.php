@@ -8,40 +8,38 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
+namespace Nelmio\ApiDocBundle\Attribute;
+namespace Nelmio\ApiDocBundle\Augmenter;
 
-namespace Nelmio\ApiDocBundle\Processor;
-
-use OpenApi\Analysis;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Augmenter\Group;
+use OpenApi\Specification;
+use OpenApi\Utils\PipeInterface;
 
 /**
- * Processor to clean up the generated OpenAPI documentation for nullable properties.
+ * Augmenter to clean up the generated OpenAPI documentation for nullable properties.
+ *
+ * @implements PipeInterface<Specification>
  */
-final class NullablePropertyProcessor
+final class NullablePropertyAugmenter implements PipeInterface
 {
-    public function __invoke(Analysis $analysis): void
+    public function __invoke(mixed $payload): mixed
     {
-        if (Generator::isDefault($analysis->openapi->components) || Generator::isDefault($analysis->openapi->components->schemas)) {
-            return;
-        }
+        \assert($payload instanceof Specification);
 
-        /** @var OA\Schema[] $schemas */
-        $schemas = $analysis->openapi->components->schemas;
-
-        foreach ($schemas as $schema) {
-            if (Generator::UNDEFINED === $schema->properties) {
-                continue;
-            }
-
-            foreach ($schema->properties as $property) {
-                if (Generator::UNDEFINED !== $property->nullable) {
-                    if (!$property->nullable) {
-                        // if already false mark it as undefined (so it does not show up as `nullable: false`)
-                        $property->nullable = Generator::UNDEFINED; /* @phpstan-ignore-line */
-                    }
+        foreach ($payload->schemas as $schema) {
+            foreach ($schema->properties ?? [] as $property) {
+                // if already false mark it as unset (so it does not show up as `nullable: false`)
+                if (false === $property->schema?->nullable) {
+                    $property->schema->nullable = null;
                 }
             }
         }
+
+        return null;
+    }
+
+    public function group(): Group
+    {
+        return Group::Augment;
     }
 }

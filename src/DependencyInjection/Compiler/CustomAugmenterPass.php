@@ -16,28 +16,40 @@ use Symfony\Component\DependencyInjection\Compiler\PriorityTaggedServiceTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * Compiler Pass to identify and register custom processors.
- *  *
+ * Compiler Pass to identify and register custom augmenters.
+ *
  * @internal
  */
-final class CustomProcessorPass implements CompilerPassInterface
+final class CustomAugmenterPass implements CompilerPassInterface
 {
     use PriorityTaggedServiceTrait;
 
+    public const TAG = 'nelmio_api_doc.augmenter';
+
     /**
-     * Process services tagged as 'swagger.processor'.
+     * The tag of the swagger-php classic processors, not supported anymore.
+     */
+    private const LEGACY_TAG = 'nelmio_api_doc.swagger.processor';
+
+    /**
+     * Process services tagged as 'nelmio_api_doc.augmenter'.
      *
      * @param ContainerBuilder $container The container builder
      */
     public function process(ContainerBuilder $container): void
     {
-        // Find the OpenAPI generator service.
-        $definition = $container->findDefinition('nelmio_api_doc.open_api.generator');
+        $legacy = array_keys($container->findTaggedServiceIds(self::LEGACY_TAG));
+        if ([] !== $legacy) {
+            throw new \LogicException(\sprintf('The "%s" tag is not supported anymore, swagger-php processors are replaced by augmenters of the spec pipeline: tag "%s" with "%s" instead (an "OpenApi\Utils\PipeInterface" or a "callable(OpenApi\Specification)").', self::LEGACY_TAG, implode('", "', $legacy), self::TAG));
+        }
 
-        foreach ($this->findAndSortTaggedServices('nelmio_api_doc.swagger.processor', $container) as $reference) {
-            $tags = $container->findDefinition((string) $reference)->getTag('nelmio_api_doc.swagger.processor');
+        // Find the OpenAPI builder service.
+        $definition = $container->findDefinition('nelmio_api_doc.open_api.builder');
 
-            // See if the processor has a 'before' attribute.
+        foreach ($this->findAndSortTaggedServices(self::TAG, $container) as $reference) {
+            $tags = $container->findDefinition((string) $reference)->getTag(self::TAG);
+
+            // See if the augmenter has a 'before' attribute.
             $before = null;
             foreach ($tags as $tag) {
                 if (isset($tag['before'])) {
@@ -45,7 +57,7 @@ final class CustomProcessorPass implements CompilerPassInterface
                 }
             }
 
-            $definition->addMethodCall('addNelmioProcessor', [$reference, $before]);
+            $definition->addMethodCall('addAugmenter', [$reference, $before]);
         }
     }
 }

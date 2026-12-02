@@ -11,9 +11,9 @@
 
 namespace Nelmio\ApiDocBundle\Describer;
 
-use OpenApi\Annotations\OpenApi;
+use OpenApi\Specification;
 
 interface DescriberInterface
 {
-    public function describe(OpenApi $api): void;
+    public function describe(Specification $specification): void;
 }

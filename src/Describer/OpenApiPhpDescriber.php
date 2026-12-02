@@ -13,23 +13,19 @@ namespace Nelmio\ApiDocBundle\Describer;
 
 use Nelmio\ApiDocBundle\Attribute\Operation;
 use Nelmio\ApiDocBundle\Attribute\Security;
+use Nelmio\ApiDocBundle\OpenApiPhp\AttributeReader;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\RouteDescriber\RouteDescriberTrait;
 use Nelmio\ApiDocBundle\Util\ControllerReflector;
-use Nelmio\ApiDocBundle\Util\SetsContextTrait;
-use OpenApi\Analysers\AttributeAnnotationFactory;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Contracts\AttributeInterface;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
-
-// Help opcache.preload discover Swagger\Annotations\Swagger
-class_exists(OA\OpenApi::class);
 
 final class OpenApiPhpDescriber
 {
     use RouteDescriberTrait;
-    use SetsContextTrait;
 
     public function __construct(
         private readonly RouteCollection $routeCollection,
@@ -38,8 +34,9 @@ final class OpenApiPhpDescriber
     ) {
     }
 
-    public function describe(OA\OpenApi $api): void
+    public function describe(Specification $specification): void
     {
+        $reader = new AttributeReader();
         $classAnnotations = [];
 
         foreach ($this->getRoutesToParse() as $routeName => $route) {
@@ -63,58 +60,38 @@ final class OpenApiPhpDescriber
                 // Fallback to the declaring class if the controller class does not exist
             }
 
-            $path = Util::getPath($api, $path);
+            $classAnnotations[$classReflector->getName()] ??= [
+                ...$reader->read($classReflector),
+                ...$this->getNelmioAttributes($classReflector),
+            ];
 
-            $context = Util::createContext(['nested' => $path], $path->_context);
-            $context->namespace = $classReflector->getNamespaceName();
-            $context->class = $classReflector->getShortName();
-            $context->method = $reflectedMethod->name;
-            $context->filename = $reflectedMethod->getFileName();
-
-            $this->setContext($context);
-
-            if (!\array_key_exists($classReflector->getName(), $classAnnotations)) {
-                $classAnnotations[$classReflector->getName()] ??= $this->getAttributesAsAnnotation($classReflector, $context);
-            }
-
-            $annotations = $this->getAttributesAsAnnotation($reflectedMethod, $context);
+            $annotations = [
+                ...$reader->readMethod($reflectedMethod),
+                ...$this->getNelmioAttributes($reflectedMethod),
+            ];
 
             $implicitAnnotations = [];
-            $mergeProperties = new \stdClass();
+            $tags = [];
 
             foreach (array_merge($annotations, $classAnnotations[$classReflector->getName()]) as $annotation) {
-                if ($annotation instanceof Operation) {
-                    foreach ($supportedHttpMethods as $httpMethod) {
-                        $operation = Util::getOperation($path, $httpMethod);
-                        $operation->mergeProperties($annotation);
-                    }
-
-                    continue;
-                }
-
                 if ($annotation instanceof OA\Operation) {
-                    if (!\in_array($annotation->method, $supportedHttpMethods, true)) {
-                        continue;
-                    }
-                    if (Generator::UNDEFINED !== $annotation->path && $path->path !== $annotation->path) {
+                    if (null !== $annotation->path && $path !== $annotation->path) {
                         continue;
                     }
 
-                    $operation = Util::getOperation($path, $annotation->method);
-                    $operation->mergeProperties($annotation);
+                    foreach ($this->getOperationMethods($annotation, $supportedHttpMethods) as $httpMethod) {
+                        $operation = Util::getOperation($specification, $path, $httpMethod);
+                        Util::mergeAttribute($operation, $this->withoutIdentity($annotation));
+                    }
 
                     continue;
                 }
 
                 if ($annotation instanceof Security) {
-                    $annotation->validate();
-
                     foreach ($supportedHttpMethods as $httpMethod) {
-                        $operation = Util::getOperation($path, $httpMethod);
+                        $operation = Util::getOperation($specification, $path, $httpMethod);
 
-                        if (Generator::UNDEFINED === $operation->security) {
-                            $operation->security = [];
-                        }
+                        $operation->security ??= [];
 
                         if (null === $annotation->name) {
                             $operation->security = [];
@@ -122,24 +99,26 @@ final class OpenApiPhpDescriber
                             continue;
                         }
 
-                        $operation->security[] = [$annotation->name => $annotation->scopes];
+                        $operation->security[] = new OA\Security\Requirement(scheme: $annotation->name, scopes: $annotation->scopes);
                     }
 
                     continue;
                 }
 
                 if ($annotation instanceof OA\Tag) {
-                    $annotation->validate();
-                    $mergeProperties->tags[] = $annotation->name;
+                    if (null === $annotation->name) {
+                        throw new \InvalidArgumentException(\sprintf('The #[Tag] attribute of "%s::%s()" requires a name.', $reflectedMethod->getDeclaringClass()->name, $reflectedMethod->name));
+                    }
 
-                    $tag = Util::getTag($api, $annotation->name);
-                    $tag->mergeProperties($annotation);
+                    $tags[] = $annotation->name;
+
+                    Util::mergeAttribute(Util::getTag($specification, $annotation->name), $annotation);
 
                     continue;
                 }
 
-                if ($annotation instanceof OA\Parameter && Generator::UNDEFINED === $annotation->name && null !== $annotation->_context->property) {
-                    $annotation->name = $annotation->_context->property;
+                if ($annotation instanceof OA\Parameter && null === $annotation->name && null === $annotation->ref && $annotation->getReflector() instanceof \ReflectionParameter) {
+                    $annotation->name = $annotation->getReflector()->getName();
                 }
 
                 if (
@@ -155,15 +134,15 @@ final class OpenApiPhpDescriber
             }
 
             foreach ($supportedHttpMethods as $httpMethod) {
-                $operation = Util::getOperation($path, $httpMethod);
-                if ([] !== $implicitAnnotations) {
-                    $operation->merge($implicitAnnotations);
+                $operation = Util::getOperation($specification, $path, $httpMethod);
+                foreach ($implicitAnnotations as $annotation) {
+                    $this->mergeIntoOperation($operation, $annotation);
                 }
-                if ([] !== get_object_vars($mergeProperties)) {
-                    $operation->mergeProperties($mergeProperties);
+                if ([] !== $tags) {
+                    $operation->tags = array_values(array_unique([...$operation->tags ?? [], ...$tags]));
                 }
 
-                if (Generator::UNDEFINED === $operation->operationId) {
+                if (null === $operation->operationId) {
                     $operation->operationId = match ($this->operationIdGeneration) {
                         OperationIdGeneration::ALWAYS_PREPEND => $httpMethod.'_'.$routeName,
                         OperationIdGeneration::CONDITIONALLY_PREPEND => str_starts_with($routeName, $httpMethod) ? $routeName : $httpMethod.'_'.$routeName,
@@ -172,9 +151,6 @@ final class OpenApiPhpDescriber
                 }
             }
         }
-
-        // Reset the Generator after the parsing
-        $this->setContext(null);
     }
 
     private function getRoutesToParse(): \Generator
@@ -199,17 +175,66 @@ final class OpenApiPhpDescriber
     }
 
     /**
+     * The HTTP methods of the route an operation attribute describes.
+     *
+     * Nelmio's #[Operation], or an operation naming no method, describes all of them.
+     *
+     * @param string[] $supportedHttpMethods
+     *
+     * @return string[]
+     */
+    private function getOperationMethods(OA\Operation $operation, array $supportedHttpMethods): array
+    {
+        if ($operation instanceof Operation) {
+            return $supportedHttpMethods;
+        }
+
+        $methods = null !== $operation->method ? [$operation->method] : ($operation->methods ?? $supportedHttpMethods);
+
+        return array_values(array_intersect($methods, $supportedHttpMethods));
+    }
+
+    /**
+     * A copy of an operation attribute without what identifies it (the operation of the route is the target).
+     */
+    private function withoutIdentity(OA\Operation $operation): OA\Operation
+    {
+        $copy = new OA\Operation();
+        Util::mergeAttribute($copy, $operation);
+        $copy->path = null;
+        $copy->method = null;
+        $copy->methods = null;
+
+        return $copy;
+    }
+
+    private function mergeIntoOperation(OA\Operation $operation, AttributeInterface $annotation): void
+    {
+        match (true) {
+            $annotation instanceof OA\Response => $operation->responses = Util::mergeList($operation->responses ?? [], [$annotation]),
+            $annotation instanceof OA\Parameter => $operation->parameters = Util::mergeList($operation->parameters ?? [], [$annotation]),
+            $annotation instanceof OA\RequestBody => null === $operation->requestBody
+                ? $operation->requestBody = $annotation
+                : Util::mergeAttribute($operation->requestBody, $annotation),
+            $annotation instanceof OA\ExternalDocumentation => null === $operation->externalDocs
+                ? $operation->externalDocs = $annotation
+                : Util::mergeAttribute($operation->externalDocs, $annotation),
+            default => null,
+        };
+    }
+
+    /**
+     * Nelmio's own attributes (they are not swagger-php attributes).
+     *
      * @param \ReflectionClass<object>|\ReflectionMethod $reflection
      *
-     * @return OA\AbstractAnnotation[]
+     * @return list<Security>
      */
-    private function getAttributesAsAnnotation($reflection, \OpenApi\Context $context): array
+    private function getNelmioAttributes(\ReflectionClass|\ReflectionMethod $reflection): array
     {
-        $attributesFactory = new AttributeAnnotationFactory();
-        $attributes = $attributesFactory->build($reflection, $context);
-        // The attributes factory removes the context after executing so we need to set it back...
-        $this->setContext($context);
-
-        return $attributes;
+        return array_map(
+            static fn (\ReflectionAttribute $attribute): Security => $attribute->newInstance(),
+            $reflection->getAttributes(Security::class, \ReflectionAttribute::IS_INSTANCEOF),
+        );
     }
 }

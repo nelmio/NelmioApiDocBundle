@@ -8,36 +8,38 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-
-namespace Nelmio\ApiDocBundle\Processor;
+namespace Nelmio\ApiDocBundle\Attribute;
+namespace Nelmio\ApiDocBundle\Augmenter;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber\SymfonyMapRequestPayloadDescriber;
-use OpenApi\Analysis;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Augmenter\Group;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
+use OpenApi\Utils\PipeInterface;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
- * A processor that adds query parameters to operations that have a MapRequestPayload attribute.
- * A processor is used to ensure that a Model has been created.
+ * An augmenter that adds the request body of operations that have a MapRequestPayload attribute.
+ * An augmenter is used to ensure that a Model has been created.
  *
  * @see SymfonyMapRequestPayloadDescriber
+ *
+ * @implements PipeInterface<Specification>
  */
-final class MapRequestPayloadProcessor
+final class MapRequestPayloadAugmenter implements PipeInterface
 {
-    public function __invoke(Analysis $analysis): void
+    public function __invoke(mixed $payload): mixed
     {
-        /** @var OA\Operation[] $operations */
-        $operations = $analysis->getAnnotationsOfType(OA\Operation::class);
+        \assert($payload instanceof Specification);
 
-        foreach ($operations as $operation) {
-            if (!isset($operation->_context->{SymfonyMapRequestPayloadDescriber::CONTEXT_ARGUMENT_METADATA})) {
+        foreach ($payload->operations as $operation) {
+            $argumentMetaData = $operation->getMeta(SymfonyMapRequestPayloadDescriber::CONTEXT_ARGUMENT_METADATA);
+            if (null === $argumentMetaData) {
                 continue;
             }
 
-            $argumentMetaData = $operation->_context->{SymfonyMapRequestPayloadDescriber::CONTEXT_ARGUMENT_METADATA};
             if (!$argumentMetaData instanceof ArgumentMetadata) {
                 throw new \LogicException(\sprintf('MapRequestPayload ArgumentMetaData not found for operation "%s"', $operation->operationId));
             }
@@ -47,13 +49,12 @@ final class MapRequestPayloadProcessor
                 throw new \LogicException(\sprintf('Operation "%s" does not contain attribute of "%s', $operation->operationId, MapRequestPayload::class));
             }
 
-            if (!isset($operation->_context->{SymfonyMapRequestPayloadDescriber::CONTEXT_MODEL_REF})) {
+            $modelRef = $operation->getMeta(SymfonyMapRequestPayloadDescriber::CONTEXT_MODEL_REF);
+            if (null === $modelRef) {
                 throw new \LogicException(\sprintf('MapRequestPayload Model reference not found for operation "%s"', $operation->operationId));
             }
-            $modelRef = $operation->_context->{SymfonyMapRequestPayloadDescriber::CONTEXT_MODEL_REF};
 
-            /** @var OA\RequestBody $requestBody */
-            $requestBody = Util::getChild($operation, OA\RequestBody::class);
+            $requestBody = Util::getRequestBody($operation);
             Util::modifyAnnotationValue($requestBody, 'required', !($argumentMetaData->hasDefaultValue() || $argumentMetaData->isNullable()));
 
             $formats = $attribute->acceptFormat;
@@ -62,26 +63,18 @@ final class MapRequestPayloadProcessor
             }
 
             foreach ($formats as $format) {
-                if (!Generator::isDefault($requestBody->content)) {
+                if (null !== $requestBody->content && [] !== $requestBody->content) {
                     $multipartMediaType = $this->findMultipartFormData($requestBody);
 
                     if (null !== $multipartMediaType) {
-                        $existingSchema = Util::getChild($multipartMediaType, OA\Schema::class);
+                        $existingSchema = $multipartMediaType->schema ??= new OA\Schema();
 
-                        if (!Generator::isDefault($existingSchema->properties)) {
-                            $fileSchema = new OA\Schema([
-                                '_context' => Util::createWeakContext($existingSchema->_context),
-                                'type' => 'object',
-                                'properties' => $existingSchema->properties,
-                            ]);
+                        if (null !== $existingSchema->properties) {
+                            $fileSchema = new OA\Schema(type: 'object', properties: $existingSchema->properties);
+                            $refSchema = new OA\Schema(ref: $modelRef);
 
-                            $refSchema = new OA\Schema([
-                                '_context' => Util::createWeakContext($existingSchema->_context),
-                                'ref' => $modelRef,
-                            ]);
-
-                            $existingSchema->properties = Generator::UNDEFINED; /* @phpstan-ignore-line */
-                            $existingSchema->type = Generator::UNDEFINED;
+                            $existingSchema->properties = null;
+                            $existingSchema->type = null;
                             $existingSchema->allOf = [$refSchema, $fileSchema];
                         }
                     }
@@ -92,12 +85,7 @@ final class MapRequestPayloadProcessor
                 $contentSchema = $this->getContentSchemaForType($requestBody, $format);
                 if ('array' === $argumentMetaData->getType()) {
                     $contentSchema->type = 'array';
-                    $contentSchema->items = new OA\Items(
-                        [
-                            'ref' => $modelRef,
-                            '_context' => Util::createWeakContext($contentSchema->_context),
-                        ]
-                    );
+                    $contentSchema->items = new OA\Schema(ref: $modelRef);
                 } else {
                     Util::modifyAnnotationValue($contentSchema, 'ref', $modelRef);
                 }
@@ -107,15 +95,18 @@ final class MapRequestPayloadProcessor
                 }
             }
         }
+
+        return null;
+    }
+
+    public function group(): Group
+    {
+        return Group::Augment;
     }
 
     private function findMultipartFormData(OA\RequestBody $requestBody): ?OA\MediaType
     {
-        if (Generator::isDefault($requestBody->content)) {
-            return null;
-        }
-
-        foreach ($requestBody->content as $mediaType) {
+        foreach ($requestBody->content ?? [] as $mediaType) {
             if ($mediaType instanceof OA\MediaType && 'multipart/form-data' === $mediaType->mediaType) {
                 return $mediaType;
             }
@@ -126,33 +117,14 @@ final class MapRequestPayloadProcessor
 
     private function getContentSchemaForType(OA\RequestBody $requestBody, string $type): OA\Schema
     {
-        Util::modifyAnnotationValue($requestBody, 'content', []);
-        switch ($type) {
-            case 'json':
-                $contentType = 'application/json';
+        $contentType = match ($type) {
+            'json' => 'application/json',
+            'xml' => 'application/xml',
+            default => throw new \InvalidArgumentException('Unsupported media type'),
+        };
 
-                break;
-            case 'xml':
-                $contentType = 'application/xml';
+        $mediaType = Util::getMediaType($requestBody, $contentType);
 
-                break;
-            default:
-                throw new \InvalidArgumentException('Unsupported media type');
-        }
-
-        if (!isset($requestBody->content[$contentType])) {
-            $weakContext = Util::createWeakContext($requestBody->_context);
-            $requestBody->content[$contentType] = new OA\MediaType(
-                [
-                    'mediaType' => $contentType,
-                    '_context' => $weakContext,
-                ]
-            );
-        }
-
-        return Util::getChild(
-            $requestBody->content[$contentType],
-            OA\Schema::class
-        );
+        return $mediaType->schema ??= new OA\Schema();
     }
 }
