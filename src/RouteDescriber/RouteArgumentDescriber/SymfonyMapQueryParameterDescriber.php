@@ -56,7 +56,14 @@ final class SymfonyMapQueryParameterDescriber implements RouteArgumentDescriberI
 
         if ('array' === $argumentMetadata->getType()) {
             $schema->type = 'array';
-            $schema->items ??= new OA\Schema(...$properties);
+            $items = $schema->items ??= new OA\Schema();
+
+            // the inferred constraints complete the items a user described (not a reference to a component)
+            if ($items instanceof OA\Schema && !$items instanceof OA\Schema\Ref) {
+                foreach ($properties as $key => $value) {
+                    Util::modifyAnnotationValue($items, $key, $value);
+                }
+            }
         } else {
             foreach ($properties as $key => $value) {
                 Util::modifyAnnotationValue($schema, $key, $value);
