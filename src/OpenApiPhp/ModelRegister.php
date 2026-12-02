@@ -8,7 +8,7 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace Nelmio\ApiDocBundle\Attribute;
+
 namespace Nelmio\ApiDocBundle\OpenApiPhp;
 
 use Nelmio\ApiDocBundle\Attribute\Model as ModelAnnotation;
@@ -47,7 +47,7 @@ final class ModelRegister
 
     /**
      * @param Specification|AttributeInterface|iterable<AttributeInterface> $subject
-     * @param string[]|null                                                $parentGroups
+     * @param string[]|null                                                 $parentGroups
      */
     public function __invoke(Specification|AttributeInterface|iterable $subject, ?array $parentGroups = null): void
     {

@@ -11,7 +11,6 @@
 
 namespace Nelmio\ApiDocBundle\Render;
 
-
 /**
  * @internal
  */

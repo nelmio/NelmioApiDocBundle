@@ -78,7 +78,7 @@ final class ArrayParser extends OpenApi31Parser
             $attribute->component = null;
         }
 
-        /** @var T $attribute */
+        /* @var T $attribute */
         return $attribute;
     }
 
