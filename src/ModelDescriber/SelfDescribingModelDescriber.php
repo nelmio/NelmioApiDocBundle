@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\ModelDescriber;
 
 use Nelmio\ApiDocBundle\Model\Model;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 
 class SelfDescribingModelDescriber implements ModelDescriberInterface
