@@ -127,8 +127,8 @@ Groups inherited from a parent model (`$parentGroups`) keep working as before.
 Same responsibilities (naming, de-duplication, alternative names, recursive registration). It holds
 the `Specification` instead of an `OpenApi` tree; components are `Spec\Schema` objects with
 `component: <Name>` in `$specification->schemas`. Schema identity for de-duplication used
-`json_encode()` of the classic annotation; it now uses a stable normalisation of the spec schema
-(compiled with the same compiler the document uses).
+`json_encode()` of the classic annotation; it now uses `Util::fingerprint()`, a stable
+normalisation of the public fields of the spec schema.
 
 ### 3.5 Describers
 
