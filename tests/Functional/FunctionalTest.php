@@ -14,9 +14,9 @@ namespace Nelmio\ApiDocBundle\Tests\Functional;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use OpenApi\Annotations as OAAnnotations;
 use OpenApi\Generator;
+use OpenApi\Spec as OAS;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
-use OpenApi\Spec as OAS;
 
 class FunctionalTest extends WebTestCase
 {

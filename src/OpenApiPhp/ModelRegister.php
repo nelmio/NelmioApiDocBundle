@@ -92,7 +92,7 @@ final class ModelRegister
         foreach (self::publicFields($attribute) as $field => $value) {
             if ($value instanceof ModelAnnotation) {
                 if ('ref' === $field) {
-                    if (!$attribute instanceof OA\Schema) {
+                    if ($attribute instanceof OA\Response || $attribute instanceof OA\RequestBody) {
                         throw new \InvalidArgumentException(\sprintf('Using #[Model] inside #[%s::$ref] is not allowed. You should use ::$ref with #[Schema] (or ::$schema with #[Property], #[Parameter], #[MediaType]), but within #[Response] or #[RequestBody] you should use ::$content: `#[Response(..., content: new Model())]`.', $attribute::class));
                     }
 

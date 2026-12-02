@@ -45,8 +45,8 @@ use Nelmio\ApiDocBundle\Tests\Functional\Form\FormWithCsrfProtectionEnabledType;
 use Nelmio\ApiDocBundle\Tests\Functional\Form\FormWithModel;
 use Nelmio\ApiDocBundle\Tests\Functional\Form\FormWithRefType;
 use Nelmio\ApiDocBundle\Tests\Functional\Form\UserType;
-use Symfony\Component\Routing\Attribute\Route;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/api', name: 'api_', host: 'api.example.com')]
 class ApiController
@@ -87,14 +87,14 @@ class ApiController
 
     #[Route('/swagger', methods: ['GET', 'LINK'])]
     #[Route('/swagger2', methods: ['GET'])]
-    #[Operation([
-        'responses' => [
+    #[Operation(
+        responses: [
             new OAS\Response(
                 response: '201',
                 description: 'An example resource',
             ),
         ],
-    ])]
+    )]
     #[OAS\Operation\Get(
         path: '/api/swagger2',
         parameters: [

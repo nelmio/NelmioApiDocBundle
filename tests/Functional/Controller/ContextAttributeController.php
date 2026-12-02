@@ -15,8 +15,8 @@ use Nelmio\ApiDocBundle\Attribute\Model;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\EntityWithClassLevelContext;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\EntityWithContext;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\EntityWithGroupScopedContext;
-use Symfony\Component\Routing\Attribute\Route;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 class ContextAttributeController
 {

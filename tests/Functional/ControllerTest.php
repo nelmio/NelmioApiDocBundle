@@ -14,8 +14,7 @@ namespace Nelmio\ApiDocBundle\Tests\Functional;
 use JMS\SerializerBundle\JMSSerializerBundle;
 use Nelmio\ApiDocBundle\Describer\OperationIdGeneration;
 use Nelmio\ApiDocBundle\Tests\Functional\Controller\SecuredApiController;
-use OpenApi\Annotations as OA;
-use OpenApi\Processors\CleanUnusedComponents;
+use OpenApi\Augmenter\Cleanup;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\DependencyInjection\Definition;
@@ -41,7 +40,10 @@ final class ControllerTest extends WebTestCase
         $this->configurableContainerFactory = new ConfigurableContainerFactory();
     }
 
-    protected function getOpenApiDefinition(string $area = 'default'): OA\OpenApi
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getOpenApiDefinition(string $area = 'default'): array
     {
         return $this->configurableContainerFactory->getContainer()->get(\sprintf('nelmio_api_doc.generator.%s', $area))->generate();
     }
@@ -74,11 +76,11 @@ final class ControllerTest extends WebTestCase
 
         // Create the fixture if it does not exist
         if (!file_exists($fixtureDir = __DIR__.'/Fixtures/'.$fixtureName.'.json')) {
-            file_put_contents($fixtureDir, LegacyNullable::upgradeJson($apiDefinition->toJson()));
+            file_put_contents($fixtureDir, LegacyNullable::upgradeJson(json_encode($apiDefinition, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR)));
         }
 
         $expected = json_decode(self::getFixture($fixtureDir), false, 512, \JSON_THROW_ON_ERROR);
-        $actual = LegacyNullable::upgrade(json_decode($this->getOpenApiDefinition()->toJson(), false, 512, \JSON_THROW_ON_ERROR));
+        $actual = LegacyNullable::upgrade(json_decode(json_encode($apiDefinition, \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR));
 
         self::assertEquals(
             self::normalizeOpenApiDecodedForComparison($expected),
@@ -112,8 +114,8 @@ final class ControllerTest extends WebTestCase
             [],
             [],
             [
-                CleanUnusedComponents::class => (new Definition(CleanUnusedComponents::class))
-                    ->addTag('nelmio_api_doc.swagger.processor', ['priority' => -100])
+                Cleanup::class => (new Definition(Cleanup::class))
+                    ->addTag('nelmio_api_doc.augmenter', ['priority' => -100])
                     ->addMethodCall('setEnabled', [true]),
             ],
         ];
@@ -191,8 +193,8 @@ final class ControllerTest extends WebTestCase
                 ],
             ],
             [
-                CleanUnusedComponents::class => (new Definition(CleanUnusedComponents::class))
-                    ->addTag('nelmio_api_doc.swagger.processor', ['priority' => -100])
+                Cleanup::class => (new Definition(Cleanup::class))
+                    ->addTag('nelmio_api_doc.augmenter', ['priority' => -100])
                     ->addMethodCall('setEnabled', [true]),
             ],
         ];
@@ -412,8 +414,8 @@ final class ControllerTest extends WebTestCase
                 ],
             ],
             [
-                StubProcessor::class => (new Definition(StubProcessor::class))
-                    ->addTag('nelmio_api_doc.swagger.processor', ['priority' => -100, 'before' => CleanUnusedComponents::class]),
+                StubAugmenter::class => (new Definition(StubAugmenter::class))
+                    ->addTag('nelmio_api_doc.augmenter', ['priority' => -100, 'before' => Cleanup::class]),
             ],
         ];
 

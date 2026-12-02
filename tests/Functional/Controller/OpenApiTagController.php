@@ -11,8 +11,8 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
-use Symfony\Component\Routing\Attribute\Route;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Tag(name: 'My tag name', description: 'My description of the tag', externalDocs: new OAS\ExternalDocumentation(url: 'https://example.com'))]
 class OpenApiTagController

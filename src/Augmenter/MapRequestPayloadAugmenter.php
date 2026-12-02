@@ -101,7 +101,7 @@ final class MapRequestPayloadAugmenter implements PipeInterface
 
     public function group(): Group
     {
-        return Group::Augment;
+        return Group::Reduce;
     }
 
     private function findMultipartFormData(OA\RequestBody $requestBody): ?OA\MediaType

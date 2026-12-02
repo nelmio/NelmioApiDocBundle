@@ -12,8 +12,8 @@
 namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
 use Nelmio\ApiDocBundle\Attribute\Security;
-use Symfony\Component\Routing\Attribute\Route;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[Security(name: 'basic')]
 #[Route('/api', host: 'api.example.com')]

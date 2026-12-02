@@ -12,8 +12,8 @@
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
 use JMS\Serializer\Annotation as Serializer;
-use Symfony\Component\Validator\Constraints as Assert;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * User.

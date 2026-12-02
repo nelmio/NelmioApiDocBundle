@@ -345,15 +345,19 @@ final class Util
     public static function mergeAttribute(AttributeInterface $attribute, AttributeInterface $from, bool $overwrite = false): void
     {
         foreach (self::publicFields($from) as $field => $value) {
-            if (self::isDefault($value) || [] === $value || !property_exists($attribute, $field)) {
+            if (!property_exists($attribute, $field) || self::isUnset($from, $field, $value)) {
                 continue;
             }
 
             $current = $attribute->{$field};
 
-            if (self::isDefault($current) || [] === $current) {
+            if (self::isUnset($attribute, $field, $current) || ([] === $current && [] !== $value)) {
                 $attribute->{$field} = $value;
 
+                continue;
+            }
+
+            if ([] === $value) {
                 continue;
             }
 
@@ -373,6 +377,41 @@ final class Util
                 $attribute->{$field} = $value;
             }
         }
+    }
+
+    /**
+     * Whether the field of an attribute holds its default value: `Undefined::UNDEFINED` for the fields
+     * that take an explicit `null` (`default`, `example`, ...), `null` for the others.
+     */
+    private static function isUnset(AttributeInterface $attribute, string $field, mixed $value): bool
+    {
+        if (Undefined::UNDEFINED === $value) {
+            return true;
+        }
+
+        return null === $value && Undefined::UNDEFINED !== self::fieldDefault($attribute::class, $field);
+    }
+
+    private static function fieldDefault(string $class, string $field): mixed
+    {
+        static $defaults = [];
+
+        if (!isset($defaults[$class])) {
+            $defaults[$class] = [];
+            $reflection = new \ReflectionClass($class);
+            foreach ($reflection->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+                if ($property->hasDefaultValue()) {
+                    $defaults[$class][$property->getName()] = $property->getDefaultValue();
+                }
+            }
+            foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+                if ($parameter->isPromoted() && $parameter->isDefaultValueAvailable()) {
+                    $defaults[$class][$parameter->getName()] = $parameter->getDefaultValue();
+                }
+            }
+        }
+
+        return $defaults[$class][$field] ?? null;
     }
 
     /**

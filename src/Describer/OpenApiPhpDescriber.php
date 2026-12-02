@@ -38,6 +38,7 @@ final class OpenApiPhpDescriber
     {
         $reader = new AttributeReader();
         $classAnnotations = [];
+        $addedComponents = [];
 
         foreach ($this->getRoutesToParse() as $routeName => $route) {
             $controller = $route->getDefault('_controller');
@@ -82,6 +83,16 @@ final class OpenApiPhpDescriber
                     foreach ($this->getOperationMethods($annotation, $supportedHttpMethods) as $httpMethod) {
                         $operation = Util::getOperation($specification, $path, $httpMethod);
                         Util::mergeAttribute($operation, $this->withoutIdentity($annotation));
+                    }
+
+                    continue;
+                }
+
+                if ($annotation instanceof OA\Components) {
+                    // reusable components declared next to the controller
+                    if (!\in_array($annotation, $addedComponents, true)) {
+                        $addedComponents[] = $annotation;
+                        $specification->add($annotation);
                     }
 
                     continue;

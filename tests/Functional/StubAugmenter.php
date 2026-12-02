@@ -11,11 +11,11 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional;
 
-use OpenApi\Analysis;
+use OpenApi\Specification;
 
-class StubProcessor
+class StubAugmenter
 {
-    public function __invoke(Analysis $analysis): void
+    public function __invoke(Specification $specification): void
     {
         // Does nothing
     }

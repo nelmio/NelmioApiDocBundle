@@ -11,9 +11,9 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
+use OpenApi\Spec as OAS;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
-use OpenApi\Spec as OAS;
 
 class SymfonyConstraintsWithValidationGroups
 {

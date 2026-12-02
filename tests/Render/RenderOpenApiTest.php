@@ -13,7 +13,6 @@ namespace Nelmio\ApiDocBundle\Tests\Render;
 
 use Nelmio\ApiDocBundle\Render\OpenApiRenderer;
 use Nelmio\ApiDocBundle\Render\RenderOpenApi;
-use OpenApi\Annotations\OpenApi;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
@@ -60,18 +59,13 @@ class RenderOpenApiTest extends TestCase
 
     private function renderOpenApi(?OpenApiRenderer ...$openApiRenderer): void
     {
-        $spec = $this->createMock(OpenApi::class);
-        $generator = new class($spec) {
-            private OpenApi $spec;
-
-            public function __construct(OpenApi $spec)
+        $generator = new class {
+            /**
+             * @return array<string, mixed>
+             */
+            public function generate(): array
             {
-                $this->spec = $spec;
-            }
-
-            public function generate(): OpenApi
-            {
-                return $this->spec;
+                return ['openapi' => '3.0.0'];
             }
         };
 

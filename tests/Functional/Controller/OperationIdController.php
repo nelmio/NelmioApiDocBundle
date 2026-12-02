@@ -12,9 +12,9 @@
 namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
 use Nelmio\ApiDocBundle\Attribute\Security;
+use OpenApi\Spec as OAS;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
-use OpenApi\Spec as OAS;
 
 /*
  * Not all operationIds were generated properly. This test case covers the following scenarios:

@@ -161,7 +161,8 @@ class JMSFunctionalTest extends WebTestCase
                     'oneOf' => [['$ref' => '#/components/schemas/VirtualTypeClassDoesNotExistsHandlerNotDefined']],
                 ],
                 'last_update' => [
-                    'type' => 'date',
+                    'type' => 'string',
+                    'format' => 'date',
                 ],
                 'lat_lon_history' => [
                     'type' => 'array',

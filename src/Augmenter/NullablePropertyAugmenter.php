@@ -40,6 +40,6 @@ final class NullablePropertyAugmenter implements PipeInterface
 
     public function group(): Group
     {
-        return Group::Augment;
+        return Group::Reduce;
     }
 }

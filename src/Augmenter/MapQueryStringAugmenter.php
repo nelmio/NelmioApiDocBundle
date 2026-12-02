@@ -53,7 +53,7 @@ final class MapQueryStringAugmenter implements PipeInterface
 
     public function group(): Group
     {
-        return Group::Augment;
+        return Group::Reduce;
     }
 
     /**

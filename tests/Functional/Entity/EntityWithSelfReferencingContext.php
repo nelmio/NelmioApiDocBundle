@@ -11,9 +11,9 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
+use OpenApi\Spec as OAS;
 use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
-use OpenApi\Spec as OAS;
 
 class EntityWithSelfReferencingContext
 {
