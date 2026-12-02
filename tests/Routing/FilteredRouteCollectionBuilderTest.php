@@ -15,8 +15,7 @@ use Nelmio\ApiDocBundle\Attribute\Areas;
 use Nelmio\ApiDocBundle\Attribute\Operation;
 use Nelmio\ApiDocBundle\Routing\FilteredRouteCollectionBuilder;
 use Nelmio\ApiDocBundle\Util\ControllerReflector;
-use OpenApi\Attributes\Parameter;
-use OpenApi\Context;
+use OpenApi\Spec\Parameter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
@@ -315,7 +314,7 @@ class FilteredRouteCollectionBuilderTest extends TestCase
         ];
 
         $apiController = new class {
-            #[Operation(['_context' => new Context()])]
+            #[Operation]
             public function fooAction(): void
             {
             }

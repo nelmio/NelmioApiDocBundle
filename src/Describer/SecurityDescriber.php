@@ -14,8 +14,8 @@ namespace Nelmio\ApiDocBundle\Describer;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\RouteDescriber\RouteDescriberTrait;
 use Nelmio\ApiDocBundle\Util\ControllerReflector;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -44,7 +44,7 @@ final class SecurityDescriber implements DescriberInterface
         $this->controllerReflector = $controllerReflector;
     }
 
-    public function describe(OA\OpenApi $api): void
+    public function describe(Specification $specification): void
     {
         if (!class_exists(IsGranted::class)) {
             return;
@@ -55,23 +55,15 @@ final class SecurityDescriber implements DescriberInterface
         }
 
         foreach ($this->securitySchemes as $name => $securityScheme) {
-            if (!$api->components instanceof OA\Components) {
-                $api->components = new OA\Components(['_context' => Util::createWeakContext($api->_context)]);
-            }
-
-            Util::getCollectionItem(
-                $api->components,
-                OA\SecurityScheme::class,
-                self::transformSecurityScheme($securityScheme) + ['securityScheme' => $name],
-            );
+            Util::merge(Util::getSecurityScheme($specification, $name), $securityScheme);
         }
 
         foreach ($this->routeCollection->all() as $route) {
-            $this->describeRoute($api, $route);
+            $this->describeRoute($specification, $route);
         }
     }
 
-    private function describeRoute(OA\OpenApi $api, Route $route): void
+    private function describeRoute(Specification $specification, Route $route): void
     {
         $controller = $route->getDefault('_controller');
         if (null === $reflectionMethod = $this->controllerReflector->getReflectionMethod($controller)) {
@@ -99,36 +91,15 @@ final class SecurityDescriber implements DescriberInterface
             $attributes,
         );
 
-        foreach ($this->getOperations($api, $route) as $operation) {
-            if (!Generator::isDefault($operation->security)) {
+        foreach ($this->getOperations($specification, $route) as $operation) {
+            if (null !== $operation->security) {
                 return;
             }
 
             $operation->security = [];
             foreach ($this->securitySchemes as $name => $securityScheme) {
-                $operation->security[] = [$name => array_unique(array_values($scopes))];
+                $operation->security[] = new OA\Security\Requirement(scheme: $name, scopes: array_values(array_unique($scopes)));
             }
         }
-    }
-
-    /**
-     * @param array<string, mixed> $securityScheme
-     *
-     * @return array<string, mixed>
-     */
-    private static function transformSecurityScheme(array $securityScheme): array
-    {
-        // Ensure Flow get transformed to the proper class variant
-        if (isset($securityScheme['flows'])) {
-            $flows = [];
-
-            foreach ($securityScheme['flows'] as $flow => $flowProperties) {
-                $flows[] = new OA\Flow($flowProperties + ['flow' => $flow]);
-            }
-
-            $securityScheme['flows'] = $flows;
-        }
-
-        return $securityScheme;
     }
 }

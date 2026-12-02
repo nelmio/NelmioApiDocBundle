@@ -12,8 +12,7 @@
 namespace Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
@@ -34,14 +33,13 @@ final class SymfonyMapQueryParameterDescriber implements RouteArgumentDescriberI
 
         Util::modifyAnnotationValue($operationParameter, 'required', !($argumentMetadata->hasDefaultValue() || $argumentMetadata->isNullable()));
 
-        /** @var OA\Schema $schema */
-        $schema = Util::getChild($operationParameter, OA\Schema::class);
+        $schema = $operationParameter->schema ??= new OA\Schema();
 
         if ($argumentMetadata->hasDefaultValue()) {
             Util::modifyAnnotationValue($schema, 'default', $argumentMetadata->getDefaultValue());
         }
 
-        if (Generator::UNDEFINED === $schema->nullable && $argumentMetadata->isNullable()) {
+        if (null === $schema->nullable && $argumentMetadata->isNullable()) {
             Util::modifyAnnotationValue($schema, 'nullable', true);
         }
 
@@ -58,7 +56,7 @@ final class SymfonyMapQueryParameterDescriber implements RouteArgumentDescriberI
 
         if ('array' === $argumentMetadata->getType()) {
             $schema->type = 'array';
-            Util::getChild($schema, OA\Items::class, $properties);
+            $schema->items ??= new OA\Schema(...$properties);
         } else {
             foreach ($properties as $key => $value) {
                 Util::modifyAnnotationValue($schema, $key, $value);

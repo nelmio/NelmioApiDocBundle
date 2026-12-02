@@ -12,8 +12,8 @@
 namespace Nelmio\ApiDocBundle\Describer;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 
 /**
  * Makes the swagger documentation valid even if there are missing fields.
@@ -22,34 +22,22 @@ use OpenApi\Generator;
  */
 final class DefaultDescriber implements DescriberInterface
 {
-    public function describe(OA\OpenApi $api): void
+    public function describe(Specification $specification): void
     {
         // Info
-        /** @var OA\Info $info */
-        $info = Util::getChild($api, OA\Info::class);
-        if (Generator::UNDEFINED === $info->title) {
+        $info = $specification->info ??= new OA\Info();
+        if (null === $info->title) {
             $info->title = '';
         }
-        if (Generator::UNDEFINED === $info->version) {
+        if (null === $info->version) {
             $info->version = '0.0.0';
         }
 
-        // Paths
-        if (Generator::UNDEFINED === $api->paths) {
-            $api->paths = [];
-        }
-        foreach ($api->paths as $path) {
-            foreach (Util::OPERATIONS as $method) {
-                $operation = $path->{$method};
-                if (!$operation instanceof OA\Operation) {
-                    continue;
-                }
-
-                if (Generator::UNDEFINED === $operation->responses || [] === $operation->responses) {
-                    /** @var OA\Response $response */
-                    $response = Util::getIndexedCollectionItem($operation, OA\Response::class, 'default');
-                    $response->description = '';
-                }
+        // Operations
+        foreach ($specification->operations as $operation) {
+            if (null === $operation->responses || [] === $operation->responses) {
+                $response = Util::getResponse($operation, 'default');
+                $response->description = '';
             }
         }
     }

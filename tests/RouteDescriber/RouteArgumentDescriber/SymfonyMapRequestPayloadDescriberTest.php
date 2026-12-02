@@ -16,8 +16,7 @@ use Nelmio\ApiDocBundle\Model\ModelRegistry;
 use Nelmio\ApiDocBundle\ModelDescriber\ModelDescriberInterface;
 use Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber\SymfonyMapRequestPayloadDescriber;
 use Nelmio\ApiDocBundle\Tests\RouteDescriber\RouteArgumentDescriber\fixture\SomeObject;
-use OpenApi\Annotations\OpenApi;
-use OpenApi\Context;
+use OpenApi\Specification;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -39,7 +38,7 @@ class SymfonyMapRequestPayloadDescriberTest extends TestCase
 
         $registry = new ModelRegistry(
             [$this->createMock(ModelDescriberInterface::class)],
-            $this->createMock(OpenApi::class),
+            new Specification(),
         );
         $describer = new SymfonyMapRequestPayloadDescriber();
         $describer->setModelRegistry($registry);
@@ -63,11 +62,10 @@ class SymfonyMapRequestPayloadDescriberTest extends TestCase
             ]
         );
 
-        $operation = new Operation([]);
-        $operation->_context = new Context();
+        $operation = new Operation();
 
         $describer->describe($argumentData, $operation);
 
-        self::assertSame('#/components/schemas/SomeObject', $operation->_context->{SymfonyMapRequestPayloadDescriber::CONTEXT_MODEL_REF});
+        self::assertSame('#/components/schemas/SomeObject', $operation->getMeta(SymfonyMapRequestPayloadDescriber::CONTEXT_MODEL_REF));
     }
 }
