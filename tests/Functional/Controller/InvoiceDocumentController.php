@@ -11,11 +11,11 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/invoices', methods: 'GET')]
-#[OA\Tag(name: 'Invoices')]
+#[OAS\Tag(name: 'Invoices')]
 final class InvoiceDocumentController extends AbstractDocumentController
 {
 }

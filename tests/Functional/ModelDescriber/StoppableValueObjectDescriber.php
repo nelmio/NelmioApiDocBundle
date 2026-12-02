@@ -13,7 +13,7 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\ModelDescriber;
 
 use Nelmio\ApiDocBundle\Tests\Functional\ModelDescriber\Fixtures\TypeInfo\StoppableDescriberValueObject;
 use Nelmio\ApiDocBundle\TypeDescriber\StoppableTypeDescriberInterface;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 

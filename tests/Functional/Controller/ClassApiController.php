@@ -12,14 +12,14 @@
 namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
 use Nelmio\ApiDocBundle\Attribute\Security;
-use OpenApi\Attributes as OAT;
+use OpenApi\Spec as OAS;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Security(name: 'basic')]
 #[Route('/api', host: 'api.example.com')]
 class ClassApiController
 {
-    #[OAT\Response(response: 201, description: '')]
+    #[OAS\Response(response: 201, description: '')]
     #[Route('/security/class')]
     public function securityAction(): void
     {

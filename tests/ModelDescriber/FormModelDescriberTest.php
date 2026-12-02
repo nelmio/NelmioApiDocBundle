@@ -14,9 +14,9 @@ namespace Nelmio\ApiDocBundle\Tests\ModelDescriber;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
 use Nelmio\ApiDocBundle\ModelDescriber\FormModelDescriber;
-use OpenApi\Annotations\Property;
-use OpenApi\Attributes\OpenApi;
-use OpenApi\Generator;
+use OpenApi\Spec\Property;
+use OpenApi\Spec\Schema;
+use OpenApi\Specification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
@@ -55,9 +55,9 @@ class FormModelDescriberTest extends TestCase
             ->method('create')
             ->willReturn($formMock);
 
-        $api = new OpenApi();
+        $api = new Specification();
         $model = new Model(Type::object(FormType::class));
-        $schema = $this->initSchema();
+        $schema = new Schema();
         $modelRegistry = new ModelRegistry([], $api);
 
         $describer = new FormModelDescriber($formFactoryMock, [], false, true);
@@ -72,7 +72,7 @@ class FormModelDescriberTest extends TestCase
 
             self::assertCount(1, $filteredProperties);
         } else {
-            self::assertSame(Generator::UNDEFINED, $schema->properties);
+            self::assertNull($schema->properties);
         }
     }
 
@@ -81,10 +81,5 @@ class FormModelDescriberTest extends TestCase
         yield [true, '_token', true];
         yield [true, '_another_token', true];
         yield [false, '_token', false];
-    }
-
-    private function initSchema(): \OpenApi\Annotations\Schema
-    {
-        return new \OpenApi\Attributes\Schema(); // union types, used in schema attribute require PHP >= 8.0.0
     }
 }

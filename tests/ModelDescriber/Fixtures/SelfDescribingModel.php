@@ -13,7 +13,7 @@ namespace Nelmio\ApiDocBundle\Tests\ModelDescriber\Fixtures;
 
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\ModelDescriber\SelfDescribingModelInterface;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 

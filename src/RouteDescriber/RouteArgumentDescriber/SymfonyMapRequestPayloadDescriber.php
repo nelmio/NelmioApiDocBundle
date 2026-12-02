@@ -15,7 +15,7 @@ use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Util\LegacyTypeConverter;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\Validator\Constraints\GroupSequence;
@@ -46,8 +46,8 @@ final class SymfonyMapRequestPayloadDescriber implements RouteArgumentDescriberI
             serializationContext: $attribute->serializationContext,
         ));
 
-        $operation->_context->{self::CONTEXT_ARGUMENT_METADATA} = $argumentMetadata;
-        $operation->_context->{self::CONTEXT_MODEL_REF} = $modelRef;
+        $operation->setMeta(self::CONTEXT_ARGUMENT_METADATA, $argumentMetadata);
+        $operation->setMeta(self::CONTEXT_MODEL_REF, $modelRef);
     }
 
     /**

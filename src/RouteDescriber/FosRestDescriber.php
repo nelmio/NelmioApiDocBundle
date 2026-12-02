@@ -15,8 +15,8 @@ use FOS\RestBundle\Controller\Annotations\AbstractScalarParam;
 use FOS\RestBundle\Controller\Annotations\QueryParam;
 use FOS\RestBundle\Controller\Annotations\RequestParam;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Choice;
@@ -35,12 +35,12 @@ final class FosRestDescriber implements RouteDescriberInterface
     ) {
     }
 
-    public function describe(OA\OpenApi $api, Route $route, \ReflectionMethod $reflectionMethod): void
+    public function describe(Specification $specification, Route $route, \ReflectionMethod $reflectionMethod): void
     {
         $attributes = $this->getAttributes($reflectionMethod, RequestParam::class);
         $attributes = array_merge($attributes, $this->getAttributes($reflectionMethod, QueryParam::class));
 
-        foreach ($this->getOperations($api, $route) as $operation) {
+        foreach ($this->getOperations($specification, $route) as $operation) {
             foreach ($attributes as $attribute) {
                 $parameterName = $attribute->key ?? $attribute->getName(); // the key used by fosrest
 
@@ -51,7 +51,7 @@ final class FosRestDescriber implements RouteDescriberInterface
 
                     $parameter->required = !$attribute->nullable && $attribute->strict;
 
-                    if (Generator::UNDEFINED === $parameter->description) {
+                    if (Util::isDefault($parameter->description)) {
                         $parameter->description = $attribute->description;
                     }
 
@@ -59,14 +59,13 @@ final class FosRestDescriber implements RouteDescriberInterface
                         $parameter->explode = true;
                     }
 
-                    $schema = Util::getChild($parameter, OA\Schema::class);
+                    $schema = $parameter->schema ??= new OA\Schema();
                     $this->describeCommonSchemaFromAttribute($schema, $attribute, $reflectionMethod);
                 } else {
-                    /** @var OA\RequestBody $requestBody */
-                    $requestBody = Util::getChild($operation, OA\RequestBody::class);
+                    $requestBody = Util::getRequestBody($operation);
                     foreach ($this->mediaTypes as $mediaType) {
                         $contentSchema = $this->getContentSchemaForType($requestBody, $mediaType);
-                        $schema = Util::getProperty($contentSchema, $parameterName);
+                        $schema = Util::getPropertySchema($contentSchema, $parameterName);
 
                         if (!$attribute->nullable && $attribute->strict) {
                             $requiredParameters = \is_array($contentSchema->required) ? $contentSchema->required : [];
@@ -154,7 +153,6 @@ final class FosRestDescriber implements RouteDescriberInterface
 
     private function getContentSchemaForType(OA\RequestBody $requestBody, string $type): OA\Schema
     {
-        $requestBody->content = Generator::UNDEFINED !== $requestBody->content ? $requestBody->content : [];
         switch ($type) {
             case 'json':
                 $contentType = 'application/json';
@@ -167,39 +165,35 @@ final class FosRestDescriber implements RouteDescriberInterface
             default:
                 throw new \InvalidArgumentException('Unsupported media type');
         }
-        if (!isset($requestBody->content[$contentType])) {
-            $weakContext = Util::createWeakContext($requestBody->_context);
-            $requestBody->content[$contentType] = new OA\MediaType(
-                [
-                    'mediaType' => $contentType,
-                    '_context' => $weakContext,
-                ]
-            );
-            /** @var OA\Schema $schema */
-            $schema = Util::getChild(
-                $requestBody->content[$contentType],
-                OA\Schema::class
-            );
-            $schema->type = 'object';
+
+        $exists = false;
+        foreach ($requestBody->content ?? [] as $mediaType) {
+            if ($mediaType->mediaType === $contentType) {
+                $exists = true;
+
+                break;
+            }
         }
 
-        return Util::getChild(
-            $requestBody->content[$contentType],
-            OA\Schema::class
-        );
+        $mediaType = Util::getMediaType($requestBody, $contentType);
+        if (!$exists) {
+            $mediaType->schema = new OA\Schema(type: 'object');
+        }
+
+        return $mediaType->schema ??= new OA\Schema();
     }
 
     private function describeCommonSchemaFromAttribute(OA\Schema $schema, AbstractScalarParam $attribute, \ReflectionMethod $reflectionMethod): void
     {
         $schema->default = $attribute->getDefault();
 
-        if (Generator::UNDEFINED === $schema->type) {
+        if (null === $schema->type) {
             $schema->type = $attribute->map ? 'array' : 'string';
         }
 
         if ($attribute->map) {
             $schema->type = 'array';
-            $schema->items = Util::getChild($schema, OA\Items::class);
+            $schema->items ??= new OA\Schema();
         }
 
         $pattern = $this->getPattern($attribute->requirements);
@@ -217,7 +211,7 @@ final class FosRestDescriber implements RouteDescriberInterface
             if ($attribute->requirements instanceof Choice) {
                 if ($attribute->requirements->multiple) {
                     $schema->type = 'array';
-                    $schema->items = Util::createChild($schema, OA\Items::class, ['type' => 'string', 'enum' => $enum]);
+                    $schema->items = new OA\Schema(type: 'string', enum: $enum);
                 } else {
                     $schema->enum = $enum;
                 }

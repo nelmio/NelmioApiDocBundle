@@ -11,9 +11,9 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
-#[OA\Schema(type: 'object')]
+#[OAS\Schema(type: 'object')]
 class EntityWithObjectType
 {
     /**

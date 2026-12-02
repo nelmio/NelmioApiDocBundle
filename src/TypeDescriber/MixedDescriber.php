@@ -11,8 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\TypeDescriber;
 
-use OpenApi\Annotations\Schema;
-use OpenApi\Generator;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeIdentifier;
 
@@ -25,7 +24,7 @@ final class MixedDescriber implements TypeDescriberInterface
 {
     public function describe(Type $type, Schema $schema, array $context = []): void
     {
-        $schema->type = Generator::UNDEFINED;
+        $schema->type = null;
     }
 
     public function supports(Type $type, array $context = []): bool

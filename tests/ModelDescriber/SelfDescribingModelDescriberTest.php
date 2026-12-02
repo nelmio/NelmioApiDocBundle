@@ -14,7 +14,7 @@ namespace Nelmio\ApiDocBundle\Tests\ModelDescriber;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\ModelDescriber\SelfDescribingModelDescriber;
 use Nelmio\ApiDocBundle\Tests\ModelDescriber\Fixtures\SelfDescribingModel;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\TypeInfo\Type;
@@ -50,7 +50,7 @@ class SelfDescribingModelDescriberTest extends TestCase
         $model = class_exists(LegacyType::class)
             ? new Model(new LegacyType('object', false, SelfDescribingModel::class))
             : new Model(Type::object(SelfDescribingModel::class));
-        $schema = new Schema([]);
+        $schema = new Schema();
 
         $describer->describe($model, $schema);
         self::assertSame('SelfDescribingTitle', $schema->title);

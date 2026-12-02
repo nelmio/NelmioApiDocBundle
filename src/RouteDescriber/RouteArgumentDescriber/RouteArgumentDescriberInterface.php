@@ -11,7 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber;
 
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 interface RouteArgumentDescriberInterface

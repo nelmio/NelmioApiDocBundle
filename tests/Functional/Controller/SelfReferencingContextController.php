@@ -13,12 +13,12 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
 use Nelmio\ApiDocBundle\Attribute\Model;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\EntityWithSelfReferencingContext;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Symfony\Component\Routing\Attribute\Route;
 
 class SelfReferencingContextController
 {
-    #[OA\Response(
+    #[OAS\Response(
         response: '200',
         description: 'Success',
         content: new Model(type: EntityWithSelfReferencingContext::class),

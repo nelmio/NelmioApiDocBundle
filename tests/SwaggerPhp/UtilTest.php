@@ -11,515 +11,27 @@
 
 namespace Nelmio\ApiDocBundle\Tests\SwaggerPhp;
 
+use Nelmio\ApiDocBundle\OpenApiBuilder;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Context;
-use OpenApi\Generator;
+use OpenApi\Augmenter;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
+use OpenApi\Undefined;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Class UtilTest.
- *
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::getOperation
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::getOperationParameter
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::getChild
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::getCollectionItem
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::getIndexedCollectionItem
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::searchCollectionItem
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::searchIndexedCollectionItem
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::createCollectionItem
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::createChild
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::createContext
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::merge
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::mergeFromArray
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::mergeChild
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::mergeCollection
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::mergeTyped
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::mergeProperty
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::getNestingIndexes
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::getSchema
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::createWeakContext
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::getSchemaPropertyName
- * @covers \Nelmio\ApiDocBundle\OpenApiPhp\Util::modifyAnnotationValue
- */
+#[CoversClass(Util::class)]
 class UtilTest extends TestCase
 {
-    private Context $rootContext;
-
-    private OA\OpenApi $rootAnnotation;
-
-    protected function setUp(): void
+    public function testIsDefault(): void
     {
-        parent::setUp();
-
-        $this->rootContext = new Context(['isTestingRoot' => true]);
-        $this->rootAnnotation = self::createObj(OA\OpenApi::class, ['_context' => $this->rootContext]);
-
-        set_error_handler(
-            static function (int $errno, string $errstr): bool {
-                if (\E_DEPRECATED === $errno || \E_USER_DEPRECATED === $errno) {
-                    return false;
-                }
-
-                throw new \Exception($errstr, $errno);
-            },
-            \E_ALL
-        );
-    }
-
-    protected function tearDown(): void
-    {
-        restore_error_handler();
-    }
-
-    public function testCreateContextSetsParentContext(): void
-    {
-        $context = Util::createContext([], $this->rootContext);
-
-        $this->assertContextIsConnectedToRootContext($context);
-    }
-
-    public function testCreateContextWithProperties(): void
-    {
-        $context = Util::createContext(['testing' => 'trait']);
-
-        self::assertTrue($context->is('testing'));
-        self::assertSame('trait', $context->testing);
-    }
-
-    public function testCreateChild(): void
-    {
-        $info = Util::createChild($this->rootAnnotation, OA\Info::class);
-
-        self::assertInstanceOf(OA\Info::class, $info);
-    }
-
-    public function testCreateChildHasContext(): void
-    {
-        $info = Util::createChild($this->rootAnnotation, OA\Info::class);
-
-        self::assertSame($this->rootAnnotation, $info->_context->nested);
-    }
-
-    public function testCreateChildHasNestedContext(): void
-    {
-        $path = Util::createChild($this->rootAnnotation, OA\PathItem::class);
-        $this->assertIsNested($this->rootAnnotation, $path);
-
-        $parameter = Util::createChild($path, OA\Parameter::class);
-        $this->assertIsNested($path, $parameter);
-
-        $schema = Util::createChild($parameter, OA\Schema::class);
-        $this->assertIsNested($parameter, $schema);
-
-        $this->assertIsConnectedToRootContext($schema);
-    }
-
-    public function testCreateChildWithEmptyProperties(): void
-    {
-        $properties = [];
-        /** @var OA\Info $info */
-        $info = Util::createChild($this->rootAnnotation, OA\Info::class, $properties);
-
-        $properties = array_filter(get_object_vars($info), static function ($key) {
-            return !str_starts_with($key, '_');
-        }, \ARRAY_FILTER_USE_KEY);
-
-        self::assertEquals([Generator::UNDEFINED], array_unique(array_values($properties)));
-
-        $this->assertIsNested($this->rootAnnotation, $info);
-        $this->assertIsConnectedToRootContext($info);
-    }
-
-    public function testCreateChildWithProperties(): void
-    {
-        $properties = ['title' => 'testing', 'version' => '999', 'x' => new \stdClass()];
-        /** @var OA\Info $info */
-        $info = Util::createChild($this->rootAnnotation, OA\Info::class, $properties);
-
-        self::assertSame($info->title, $properties['title']);
-        self::assertSame($info->version, $properties['version']);
-        self::assertSame($info->x, $properties['x']);
-
-        $this->assertIsNested($this->rootAnnotation, $info);
-        $this->assertIsConnectedToRootContext($info);
-    }
-
-    public function testCreateCollectionItemAddsCreatedItemToCollection(): void
-    {
-        $collection = 'paths';
-        $class = OA\PathItem::class;
-
-        $p1 = Util::createCollectionItem($this->rootAnnotation, $collection, $class);
-        self::assertSame(0, $p1);
-        self::assertCount(1, $this->rootAnnotation->{$collection});
-        self::assertInstanceOf($class, $this->rootAnnotation->{$collection}[$p1]);
-        $this->assertIsNested($this->rootAnnotation, $this->rootAnnotation->{$collection}[$p1]);
-        $this->assertIsConnectedToRootContext($this->rootAnnotation->{$collection}[$p1]);
-
-        $p2 = Util::createCollectionItem($this->rootAnnotation, $collection, $class);
-        self::assertSame(1, $p2);
-        self::assertCount(2, $this->rootAnnotation->{$collection});
-        self::assertInstanceOf($class, $this->rootAnnotation->{$collection}[$p2]);
-        $this->assertIsNested($this->rootAnnotation, $this->rootAnnotation->{$collection}[$p2]);
-        $this->assertIsConnectedToRootContext($this->rootAnnotation->{$collection}[$p2]);
-
-        $this->rootAnnotation->components = Util::createChild($this->rootAnnotation, OA\Components::class);
-
-        $collection = 'schemas';
-        $class = OA\Schema::class;
-
-        $d1 = Util::createCollectionItem($this->rootAnnotation->components, $collection, $class);
-        self::assertSame(0, $d1);
-        self::assertCount(1, $this->rootAnnotation->components->{$collection});
-        self::assertInstanceOf($class, $this->rootAnnotation->components->{$collection}[$d1]);
-        $this->assertIsNested($this->rootAnnotation->components, $this->rootAnnotation->components->{$collection}[$d1]);
-        $this->assertIsConnectedToRootContext($this->rootAnnotation->components->{$collection}[$d1]);
-    }
-
-    public function testCreateCollectionItemDoesNotAddToUnknownProperty(): void
-    {
-        $collection = 'foobars';
-        $class = OA\Info::class;
-
-        self::expectException(\Exception::class);
-        self::expectExceptionMessageMatches('/(Property "foobars" doesn\'t exist|Undefined property: .*::\$foobars)/');
-        Util::createCollectionItem($this->rootAnnotation, $collection, $class);
-    }
-
-    public function testSearchCollectionItem(): void
-    {
-        $item1 = new \stdClass();
-        $item1->prop1 = 'item 1 prop 1';
-        $item1->prop2 = 'item 1 prop 2';
-        $item1->prop3 = 'item 1 prop 3';
-
-        $item2 = new \stdClass();
-        $item2->prop1 = 'item 2 prop 1';
-        $item2->prop2 = 'item 2 prop 2';
-        $item2->prop3 = 'item 2 prop 3';
-
-        $collection = [
-            $item1,
-            $item2,
-        ];
-
-        self::assertSame(0, Util::searchCollectionItem($collection, get_object_vars($item1)));
-        self::assertSame(1, Util::searchCollectionItem($collection, get_object_vars($item2)));
-
-        self::assertNull(Util::searchCollectionItem(
-            $collection,
-            array_merge(get_object_vars($item2), ['prop3' => 'foobar'])
-        ));
-
-        $search = ['baz' => 'foobar'];
-
-        self::expectException(\Exception::class);
-        self::expectExceptionMessage('Undefined property: stdClass::$baz');
-        $result = Util::searchCollectionItem($collection, array_merge(get_object_vars($item2), $search));
-
-        self::assertNull($result);
-
-        // no exception on empty collection
-        self::assertNull(Util::searchCollectionItem([], get_object_vars($item2)));
-    }
-
-    /**
-     * @param array<mixed> $setup
-     * @param array<mixed> $asserts
-     */
-    #[DataProvider('provideIndexedCollectionData')]
-    public function testSearchIndexedCollectionItem(array $setup, array $asserts): void
-    {
-        foreach ($asserts as $collection => $items) {
-            foreach ($items as $assert) {
-                $setupCollection = !isset($assert['components']) ?
-                    ($setup[$collection] ?? []) :
-                    (Generator::UNDEFINED !== $setup['components']->{$collection} ? $setup['components']->{$collection} : []);
-
-                // get the indexing correct within haystack preparation
-                $properties = array_fill(0, \count($setupCollection), null);
-
-                // prepare the haystack array
-                foreach ($items as $assertItem) {
-                    // e.g. $properties[1] = self::createObj(OA\PathItem::class, ['path' => 'path 1'])
-                    $properties[$assertItem['index']] = self::createObj($assertItem['class'], [
-                        $assertItem['key'] => $assertItem['value'],
-                    ]);
-                }
-
-                self::assertSame(
-                    $assert['index'],
-                    Util::searchIndexedCollectionItem($properties, $assert['key'], $assert['value']),
-                    \sprintf('Failed to get the correct index for %s', print_r($assert, true))
-                );
-            }
-        }
-    }
-
-    /**
-     * @param array<mixed> $setup
-     * @param array<mixed> $asserts
-     */
-    #[DataProvider('provideIndexedCollectionData')]
-    public function testGetIndexedCollectionItem(array $setup, array $asserts): void
-    {
-        $parent = new $setup['class'](array_merge(
-            $this->getSetupPropertiesWithoutClass($setup),
-            ['_context' => $this->rootContext]
-        ));
-
-        foreach ($asserts as $collection => $items) {
-            foreach ($items as $assert) {
-                $itemParent = !isset($assert['components']) ? $parent : $parent->components;
-
-                self::assertTrue(is_a($assert['class'], OA\AbstractAnnotation::class, true), \sprintf('Invalid class %s', $assert['class']));
-                $child = Util::getIndexedCollectionItem(
-                    $itemParent,
-                    $assert['class'],
-                    $assert['value']
-                );
-
-                self::assertInstanceOf($assert['class'], $child);
-                self::assertSame($child->{$assert['key']}, $assert['value']);
-                self::assertSame(
-                    $itemParent->{$collection}[$assert['index']],
-                    $child
-                );
-
-                $setupHaystack = !isset($assert['components']) ?
-                    $setup[$collection] ?? [] :
-                    $setup['components']->{$collection} ?? [];
-
-                // the children created within provider are not connected
-                if (!\in_array($child, $setupHaystack, true)) {
-                    $this->assertIsNested($itemParent, $child);
-                    $this->assertIsConnectedToRootContext($child);
-                }
-            }
-        }
-    }
-
-    public static function provideIndexedCollectionData(): \Generator
-    {
-        yield [
-            'setup' => [
-                'class' => OA\OpenApi::class,
-                'paths' => [
-                    self::createObj(OA\PathItem::class, ['path' => 'path 0']),
-                ],
-                'components' => self::createObj(OA\Components::class, [
-                    'parameters' => [
-                        self::createObj(OA\Parameter::class, ['parameter' => 'parameter 0']),
-                        self::createObj(OA\Parameter::class, ['parameter' => 'parameter 1']),
-                    ],
-                ]),
-            ],
-            'asserts' => [
-                // one fixed within setup and one dynamically created
-                'paths' => [
-                    [
-                        'index' => 0,
-                        'class' => OA\PathItem::class,
-                        'key' => 'path',
-                        'value' => 'path 0',
-                    ],
-                    [
-                        'index' => 1,
-                        'class' => OA\PathItem::class,
-                        'key' => 'path',
-                        'value' => 'path 1',
-                    ],
-                ],
-                // search indexes out of order followed by dynamically created
-                'parameters' => [
-                    [
-                        'index' => 1,
-                        'class' => OA\Parameter::class,
-                        'key' => 'parameter',
-                        'value' => 'parameter 1',
-                        'components' => true,
-                    ],
-                    [
-                        'index' => 0,
-                        'class' => OA\Parameter::class,
-                        'key' => 'parameter',
-                        'value' => 'parameter 0',
-                        'components' => true,
-                    ],
-                    [
-                        'index' => 2,
-                        'class' => OA\Parameter::class,
-                        'key' => 'parameter',
-                        'value' => 'parameter 2',
-                        'components' => true,
-                    ],
-                ],
-                // two dynamically created
-                'responses' => [
-                    [
-                        'index' => 0,
-                        'class' => OA\Response::class,
-                        'key' => 'response',
-                        'value' => 'response 0',
-                        'components' => true,
-                    ],
-                    [
-                        'index' => 1,
-                        'class' => OA\Response::class,
-                        'key' => 'response',
-                        'value' => 'response 1',
-                        'components' => true,
-                    ],
-                ],
-                // for sake of completeness
-                'securitySchemes' => [
-                    [
-                        'index' => 0,
-                        'class' => OA\SecurityScheme::class,
-                        'key' => 'securityScheme',
-                        'value' => 'securityScheme 0',
-                        'components' => true,
-                    ],
-                ],
-            ],
-        ];
-    }
-
-    /**
-     * @param array<string, array<mixed>>                              $parentProperties
-     * @param array<class-string<OA\AbstractAnnotation>, array<mixed>> $children
-     */
-    #[DataProvider('provideChildData')]
-    public function testGetChild(string $parent, array $parentProperties, array $children): void
-    {
-        $parent = new $parent([
-            ...$parentProperties,
-            ...['_context' => $this->rootContext],
-        ]);
-
-        foreach ($children as $childClass => $childProperties) {
-            self::assertTrue(is_a($childClass, OA\AbstractAnnotation::class, true), \sprintf('Invalid class %s', $childClass));
-
-            $child = Util::createChild($parent, $childClass, $childProperties);
-            self::assertInstanceOf($childClass, $child);
-
-            self::assertEquals($childProperties, $this->getNonDefaultProperties($child));
-        }
-    }
-
-    public static function provideChildData(): \Generator
-    {
-        yield [
-            OA\PathItem::class,
-            ['get' => self::createObj(OA\Get::class, [])],
-            [
-                // Already defined in parent
-                OA\Get::class => [],
-                // create new without props
-                OA\Put::class => [],
-                // create new with multiple props
-                OA\Delete::class => [
-                    'summary' => 'testing delete',
-                    'deprecated' => true,
-                ],
-            ],
-        ];
-
-        yield [
-            OA\Parameter::class,
-            [],
-            [
-                OA\Schema::class => [
-                    'ref' => '#/testing/schema',
-                    'minProperties' => 0,
-                    'enum' => [null, 'check', 999, false],
-                ],
-            ],
-        ];
-
-        yield 'Supports nesting predefined classes' => [
-            OA\Parameter::class,
-            [],
-            [
-                OA\Schema::class => [
-                    'externalDocs' => new OA\ExternalDocumentation(['url' => 'https://example.com']),
-                ],
-            ],
-        ];
-
-        yield 'Supports nesting predefined list of classes' => [
-            OA\Components::class,
-            [],
-            [
-                OA\SecurityScheme::class => [
-                    'flows' => [
-                        new OA\Flow([
-                            'flow' => 'implicit',
-                            'authorizationUrl' => 'https://example.com',
-                        ]),
-                        new OA\Flow([
-                            'flow' => 'password',
-                            'tokenUrl' => 'https://example.com',
-                        ]),
-                    ],
-                ],
-            ],
-        ];
-    }
-
-    /**
-     * @param array<class-string<OA\AbstractAnnotation>, array<mixed>> $children
-     */
-    #[DataProvider('provideInvalidChildData')]
-    public function testGetChildThrowsOnInvalidNestedProperty(string $parent, array $children): void
-    {
-        $parent = new $parent(['_context' => $this->rootContext]);
-
-        foreach ($children as $childClass => $childProperties) {
-            self::assertTrue(is_a($childClass, OA\AbstractAnnotation::class, true), \sprintf('Invalid class %s', $childClass));
-
-            self::expectException(\InvalidArgumentException::class);
-            self::expectExceptionMessage('Nesting attribute properties is not supported, only nest classes.');
-
-            Util::createChild($parent, $childClass, $childProperties);
-        }
-    }
-
-    public static function provideInvalidChildData(): \Generator
-    {
-        yield 'nested child properties as array' => [
-            OA\Parameter::class,
-            [
-                OA\Schema::class => [
-                    // externalDocs triggers invalid argument exception
-                    'externalDocs' => [],
-                ],
-            ],
-        ];
-
-        yield 'nested child properties invalid class' => [
-            OA\Parameter::class,
-            [
-                OA\Schema::class => [
-                    'externalDocs' => new OA\Schema([]),
-                ],
-            ],
-        ];
-
-        yield 'nested child properties invalid list of classes' => [
-            OA\Components::class,
-            [
-                OA\SecurityScheme::class => [
-                    'flows' => [
-                        // invalid class, should be Flow
-                        new OA\Schema([]),
-                        new OA\Tag([]),
-                    ],
-                ],
-            ],
-        ];
+        self::assertTrue(Util::isDefault(null));
+        self::assertTrue(Util::isDefault(Undefined::UNDEFINED));
+        self::assertFalse(Util::isDefault(''));
+        self::assertFalse(Util::isDefault(0));
+        self::assertFalse(Util::isDefault(false));
+        self::assertFalse(Util::isDefault([]));
     }
 
     public function testGetOperationParameterReturnsExisting(): void
@@ -527,18 +39,18 @@ class UtilTest extends TestCase
         $name = 'operation name';
         $in = 'operation in';
 
-        $parameter = self::createObj(OA\Parameter::class, ['name' => $name, 'in' => $in]);
-        $operation = self::createObj(OA\Get::class, ['parameters' => [
-            self::createObj(OA\Parameter::class, []),
-            self::createObj(OA\Parameter::class, ['name' => 'foo']),
-            self::createObj(OA\Parameter::class, ['in' => 'bar']),
-            self::createObj(OA\Parameter::class, ['name' => $name, 'in' => 'bar']),
-            self::createObj(OA\Parameter::class, ['name' => 'foo', 'in' => $in]),
+        $parameter = new OA\Parameter(name: $name, in: $in);
+        $operation = new OA\Operation(parameters: [
+            new OA\Parameter(),
+            new OA\Parameter(name: 'foo'),
+            new OA\Parameter(in: 'bar'),
+            new OA\Parameter(name: $name, in: 'bar'),
+            new OA\Parameter(name: 'foo', in: $in),
             $parameter,
-        ]]);
+        ]);
 
-        $actual = Util::getOperationParameter($operation, $name, $in);
-        self::assertSame($parameter, $actual);
+        self::assertSame($parameter, Util::getOperationParameter($operation, $name, $in));
+        self::assertCount(6, $operation->parameters);
     }
 
     public function testGetOperationParameterCreatesWithNameAndIn(): void
@@ -546,68 +58,304 @@ class UtilTest extends TestCase
         $name = 'operation name';
         $in = 'operation in';
 
-        $operation = self::createObj(OA\Get::class, ['parameters' => [
-            self::createObj(OA\Parameter::class, []),
-            self::createObj(OA\Parameter::class, ['name' => 'foo']),
-            self::createObj(OA\Parameter::class, ['in' => 'bar']),
-            self::createObj(OA\Parameter::class, ['name' => $name, 'in' => 'bar']),
-            self::createObj(OA\Parameter::class, ['name' => 'foo', 'in' => $in]),
-        ]]);
+        $operation = new OA\Operation(parameters: [
+            new OA\Parameter(),
+            new OA\Parameter(name: 'foo'),
+            new OA\Parameter(in: 'bar'),
+            new OA\Parameter(name: $name, in: 'bar'),
+            new OA\Parameter(name: 'foo', in: $in),
+        ]);
 
         $actual = Util::getOperationParameter($operation, $name, $in);
         self::assertSame($name, $actual->name);
         self::assertSame($in, $actual->in);
+        self::assertCount(6, $operation->parameters);
+        self::assertSame($actual, $operation->parameters[5]);
+    }
+
+    public function testGetOperationParameterCreatesParametersList(): void
+    {
+        $operation = new OA\Operation();
+
+        $actual = Util::getOperationParameter($operation, 'foo', 'query');
+
+        self::assertSame([$actual], $operation->parameters);
     }
 
     public function testGetOperationReturnsExisting(): void
     {
-        $get = self::createObj(OA\Get::class, []);
-        $path = self::createObj(OA\PathItem::class, ['get' => $get]);
+        $specification = new Specification();
+        $specification->operations[] = new OA\Operation(path: '/other', method: 'get');
+        $specification->operations[] = $get = new OA\Operation(path: '/testing/get/path', method: 'get');
+        $specification->operations[] = new OA\Operation(path: '/testing/get/path', method: 'post');
 
-        self::assertSame($get, Util::getOperation($path, 'get'));
+        self::assertSame($get, Util::getOperation($specification, '/testing/get/path', 'get'));
+        self::assertSame($get, Util::getOperation($specification, '/testing/get/path', 'GET'));
+        self::assertCount(3, $specification->operations);
     }
 
-    public function testGetOperationCreatesWithPath(): void
+    public function testGetOperationCreatesWithPathAndMethod(): void
     {
-        $pathStr = '/testing/get/path';
-        $path = self::createObj(OA\PathItem::class, ['path' => $pathStr]);
+        $specification = new Specification();
 
-        $get = Util::getOperation($path, 'get');
-        self::assertInstanceOf(OA\Get::class, $get);
-        self::assertSame($pathStr, $get->path);
+        $get = Util::getOperation($specification, '/testing/get/path', 'GET');
+
+        self::assertSame('/testing/get/path', $get->path);
+        self::assertSame('get', $get->method);
+        self::assertSame([$get], $specification->operations);
+    }
+
+    public function testGetOperations(): void
+    {
+        $specification = new Specification();
+        $specification->operations[] = $get = new OA\Operation(path: '/foo', method: 'get');
+        $specification->operations[] = new OA\Operation(path: '/bar', method: 'get');
+        $specification->operations[] = $post = new OA\Operation(path: '/foo', method: 'post');
+
+        self::assertSame([$get, $post], Util::getOperations($specification, '/foo'));
+        self::assertSame([], Util::getOperations($specification, '/baz'));
+    }
+
+    public function testGetPathItem(): void
+    {
+        $specification = new Specification();
+
+        $pathItem = Util::getPathItem($specification, '/foo');
+        self::assertSame('/foo', $pathItem->path);
+        self::assertSame([$pathItem], $specification->pathItems);
+
+        self::assertSame($pathItem, Util::getPathItem($specification, '/foo'));
+        self::assertNotSame($pathItem, Util::getPathItem($specification, '/bar'));
+        self::assertCount(2, $specification->pathItems);
+    }
+
+    public function testGetTag(): void
+    {
+        $specification = new Specification();
+        self::assertSame([], $specification->tags);
+
+        $tag = Util::getTag($specification, 'foo');
+        self::assertSame('foo', $tag->name);
+        self::assertNull($tag->description);
+        self::assertNull($tag->externalDocs);
+        self::assertSame([$tag], $specification->tags);
+
+        $specification->tags[] = new OA\Tag(name: 'bar', description: 'baz');
+        $tag = Util::getTag($specification, 'bar');
+        self::assertSame('bar', $tag->name);
+        self::assertSame('baz', $tag->description);
+        self::assertCount(2, $specification->tags);
+    }
+
+    public function testGetSchemaCreatesComponentSchema(): void
+    {
+        $specification = new Specification();
+        self::assertFalse(Util::hasSchema($specification, 'Model'));
+
+        $schema = Util::getSchema($specification, 'Model');
+
+        self::assertSame('Model', $schema->component);
+        self::assertSame([$schema], $specification->schemas);
+        self::assertTrue(Util::hasSchema($specification, 'Model'));
+    }
+
+    public function testGetSchemaReturnsExisting(): void
+    {
+        $specification = new Specification();
+        $specification->schemas[] = new OA\Schema(component: 'Other');
+        $specification->schemas[] = $schema = new OA\Schema(title: 'existing', component: 'Model');
+
+        self::assertSame($schema, Util::getSchema($specification, 'Model'));
+        self::assertCount(2, $specification->schemas);
+    }
+
+    public function testGetSecurityScheme(): void
+    {
+        $specification = new Specification();
+
+        $scheme = Util::getSecurityScheme($specification, 'bearer');
+        self::assertSame('bearer', $scheme->component);
+        self::assertSame([$scheme], $specification->securitySchemes);
+
+        self::assertSame($scheme, Util::getSecurityScheme($specification, 'bearer'));
+        self::assertNotSame($scheme, Util::getSecurityScheme($specification, 'basic'));
+        self::assertCount(2, $specification->securitySchemes);
+    }
+
+    public function testGetProperty(): void
+    {
+        $schema = new OA\Schema();
+
+        $property = Util::getProperty($schema, 'foo');
+        self::assertSame('foo', $property->property);
+        self::assertInstanceOf(OA\Schema::class, $property->schema);
+        self::assertSame([$property], $schema->properties);
+
+        self::assertSame($property, Util::getProperty($schema, 'foo'));
+        self::assertNotSame($property, Util::getProperty($schema, 'bar'));
+        self::assertCount(2, $schema->properties);
+    }
+
+    public function testGetPropertySchema(): void
+    {
+        $existing = new OA\Schema(type: 'string');
+        $schema = new OA\Schema(properties: [
+            new OA\Property(property: 'foo', schema: $existing),
+            $withoutSchema = new OA\Property(property: 'bar'),
+        ]);
+
+        self::assertSame($existing, Util::getPropertySchema($schema, 'foo'));
+
+        $barSchema = Util::getPropertySchema($schema, 'bar');
+        self::assertSame($barSchema, $withoutSchema->schema);
+
+        $bazSchema = Util::getPropertySchema($schema, 'baz');
+        self::assertSame($bazSchema, Util::getProperty($schema, 'baz')->schema);
+        self::assertCount(3, $schema->properties);
+    }
+
+    public function testGetSchemaPropertyNameReturnsNullWhenPropertiesUndefined(): void
+    {
+        $schema = new OA\Schema();
+
+        self::assertNull(Util::getSchemaPropertyName($schema, new OA\Schema()));
+    }
+
+    public function testGetSchemaPropertyNameReturnsNameWhenPropertyMatches(): void
+    {
+        $propertySchema = new OA\Schema();
+        $schema = new OA\Schema(properties: [
+            new OA\Property(property: 'other', schema: new OA\Schema()),
+            new OA\Property(property: 'fieldName', schema: $propertySchema),
+        ]);
+
+        self::assertSame('fieldName', Util::getSchemaPropertyName($schema, $propertySchema));
+    }
+
+    public function testGetSchemaPropertyNameReturnsNullWhenPropertyMemberUndefined(): void
+    {
+        $propertySchema = new OA\Schema();
+        $schema = new OA\Schema(properties: [new OA\Property(schema: $propertySchema)]);
+
+        self::assertNull(Util::getSchemaPropertyName($schema, $propertySchema));
+    }
+
+    public function testGetSchemaPropertyNameReturnsNullWhenPropertyNotInList(): void
+    {
+        $schema = new OA\Schema(properties: [new OA\Property(property: 'a', schema: new OA\Schema())]);
+
+        // an equal schema which is not the one of the property
+        self::assertNull(Util::getSchemaPropertyName($schema, new OA\Schema()));
+    }
+
+    public function testGetResponse(): void
+    {
+        $operation = new OA\Operation();
+
+        $response = Util::getResponse($operation, 200);
+        self::assertSame(200, $response->response);
+        self::assertSame([$response], $operation->responses);
+
+        // codes are compared as strings
+        self::assertSame($response, Util::getResponse($operation, '200'));
+        self::assertNotSame($response, Util::getResponse($operation, 'default'));
+        self::assertCount(2, $operation->responses);
+    }
+
+    public function testGetRequestBody(): void
+    {
+        $operation = new OA\Operation();
+
+        $requestBody = Util::getRequestBody($operation);
+
+        self::assertSame($requestBody, $operation->requestBody);
+        self::assertSame($requestBody, Util::getRequestBody($operation));
+    }
+
+    public function testGetMediaType(): void
+    {
+        $response = new OA\Response(response: 200);
+
+        $json = Util::getMediaType($response, 'application/json');
+        self::assertSame('application/json', $json->mediaType);
+        self::assertSame([$json], $response->content);
+
+        self::assertSame($json, Util::getMediaType($response, 'application/json'));
+        self::assertNotSame($json, Util::getMediaType($response, 'application/xml'));
+        self::assertCount(2, $response->content);
+    }
+
+    public function testModifyAnnotationValueSetsWhenStillDefault(): void
+    {
+        // `description` defaults to Undefined::UNDEFINED
+        $parameter = new OA\Parameter();
+        Util::modifyAnnotationValue($parameter, 'description', 'Documented');
+        self::assertSame('Documented', $parameter->description);
+
+        // `required` defaults to null
+        Util::modifyAnnotationValue($parameter, 'required', true);
+        self::assertTrue($parameter->required);
+    }
+
+    public function testModifyAnnotationValueDoesNothingWhenAlreadySet(): void
+    {
+        $parameter = new OA\Parameter(description: 'Original', required: false);
+        Util::modifyAnnotationValue($parameter, 'description', 'Ignored');
+        Util::modifyAnnotationValue($parameter, 'required', true);
+
+        self::assertSame('Original', $parameter->description);
+        self::assertFalse($parameter->required);
+    }
+
+    public function testFingerprint(): void
+    {
+        $schema = new OA\Schema(type: 'object', properties: [new OA\Property(property: 'foo', schema: new OA\Schema(type: 'string'))]);
+        $same = new OA\Schema(type: 'object', properties: [new OA\Property(property: 'foo', schema: new OA\Schema(type: 'string'))]);
+        $different = new OA\Schema(type: 'object', properties: [new OA\Property(property: 'foo', schema: new OA\Schema(type: 'integer'))]);
+
+        self::assertSame(Util::fingerprint($schema), Util::fingerprint($same));
+        self::assertNotSame(Util::fingerprint($schema), Util::fingerprint($different));
+
+        // the class is part of the fingerprint
+        self::assertNotSame(Util::fingerprint(new OA\Tag(description: 'foo')), Util::fingerprint(new OA\Info(description: 'foo')));
     }
 
     public function testMergeWithEmptyArray(): void
     {
-        $api = self::createObj(OA\OpenApi::class, ['_context' => new Context()]);
-        $expected = json_encode($api);
+        $specification = new Specification();
+        $specification->info = new OA\Info(title: 'title', version: '1.0');
+        $expected = self::build($specification);
 
-        Util::merge($api, [], false);
-        $actual = json_encode($api);
+        Util::mergeDocument($specification, [], false);
+        self::assertSame($expected, self::build($specification));
 
-        self::assertSame($expected, $actual);
+        Util::mergeDocument($specification, [], true);
+        self::assertSame($expected, self::build($specification));
 
-        Util::merge($api, [], true);
-        $actual = json_encode($api);
-
-        self::assertSame($expected, $actual);
+        $info = $specification->info;
+        $fingerprint = Util::fingerprint($info);
+        Util::merge($info, [], false);
+        Util::merge($info, [], true);
+        self::assertSame($fingerprint, Util::fingerprint($info));
     }
 
     /**
-     * @param array<mixed>              $setup
-     * @param array<mixed>|\ArrayObject $merge
-     * @param array<mixed>              $assert
+     * @param \Closure(): Specification                                                       $setup
+     * @param array<mixed>|\ArrayObject<array-key, mixed>|\Closure(Specification, bool): void $merge
+     * @param array<mixed>                                                                    $assert
      */
     #[DataProvider('provideMergeData')]
-    public function testMerge(array $setup, $merge, array $assert): void
+    public function testMerge(\Closure $setup, array|\ArrayObject|\Closure $merge, bool $overwrite, array $assert): void
     {
-        $api = self::createObj(OA\OpenApi::class, $setup + ['_context' => new Context()]);
+        $specification = $setup();
 
-        Util::merge($api, $merge, false);
-        self::assertTrue($api->validate());
-        $actual = json_decode(json_encode($api), true);
+        if ($merge instanceof \Closure) {
+            $merge($specification, $overwrite);
+        } else {
+            Util::mergeDocument($specification, $merge, $overwrite);
+        }
 
-        self::assertEquals($assert, $actual);
+        self::assertEquals($assert, self::build($specification));
     }
 
     public static function provideMergeData(): \Generator
@@ -617,153 +365,215 @@ class UtilTest extends TestCase
 
         $requiredInfo = ['title' => '', 'version' => ''];
 
-        $setupDefaults = [
-            'info' => self::createObj(OA\Info::class, $requiredInfo),
-            'paths' => [],
-        ];
+        $setupDefaults = static function (): Specification {
+            $specification = new Specification();
+            $specification->info = new OA\Info(title: '', version: '');
+
+            return $specification;
+        };
+        // the spec compiler does not output an empty `paths` when there is no operation (the classic model did)
         $assertDefaults = [
             'info' => $requiredInfo,
             'openapi' => '3.0.0',
             'paths' => [],
         ];
 
-        yield [
-            // simple child merge
-            'setup' => [
-                'info' => self::createObj(OA\Info::class, ['version' => $no]),
-                'paths' => [],
-            ],
-            'merge' => [
-                'info' => ['title' => $yes, 'version' => $yes],
-            ],
-            'assert' => [
-                'info' => ['title' => $yes, 'version' => $no],
-            ] + $assertDefaults,
-        ];
+        foreach ([false, true] as $overwrite) {
+            $mode = $overwrite ? 'overwrite' : 'no overwrite';
 
-        yield [
-            // Parse server url with variables, see https://github.com/nelmio/NelmioApiDocBundle/issues/1691
-            'setup' => $setupDefaults,
-            'merge' => [
-                'servers' => [
-                    [
-                        'url' => 'https://api.example.com/secured/{version}',
-                        'variables' => ['version' => ['default' => 'v1']],
-                    ],
-                ],
-            ],
-            'assert' => [
-                'servers' => [
-                    [
-                        'url' => 'https://api.example.com/secured/{version}',
-                        'variables' => ['version' => ['default' => 'v1']],
-                    ],
-                ],
-            ] + $assertDefaults,
-        ];
+            yield \sprintf('simple child merge (%s)', $mode) => [
+                'setup' => static function () use ($no): Specification {
+                    $specification = new Specification();
+                    $specification->info = new OA\Info(version: $no);
 
-        yield [
-            // indexed collection merge
-            'setup' => [
-                'components' => self::createObj(OA\Components::class, [
-                    'schemas' => [
-                        self::createObj(OA\Schema::class, ['schema' => $no, 'title' => $no]),
-                    ],
-                ]),
-            ] + $setupDefaults,
-            'merge' => [
-                'components' => [
-                    'schemas' => [
-                        $no => ['title' => $yes, 'description' => $yes],
-                    ],
+                    return $specification;
+                },
+                'merge' => [
+                    'info' => ['title' => $yes, 'version' => $yes],
                 ],
-            ],
-            'assert' => [
-                'components' => [
-                    'schemas' => [
-                        $no => ['title' => $no, 'description' => $yes],
-                    ],
-                ],
-            ] + $assertDefaults,
-        ];
+                'overwrite' => $overwrite,
+                'assert' => [
+                    'info' => ['title' => $yes, 'version' => $overwrite ? $yes : $no],
+                ] + $assertDefaults,
+            ];
 
-        yield [
-            // collection merge
-            'setup' => [
-                'tags' => [self::createObj(OA\Tag::class, ['name' => $no])],
-            ] + $setupDefaults,
-            'merge' => [
-                'tags' => [
-                    // this is actually appending right now, no clue if this is wanted,
-                    // but the complete NelmioApiDocBundle test suite is not upset by this fact
-                    ['name' => $yes],
-                    // this should not append since a tag with exactly the same properties
-                    // is already present
-                    ['name' => $no],
-                    // this does, but should not append since the name already exists, and the
-                    // docs in Tag state that the tag names must be unique, but it is complicated
-                    // and $api->validate() does not complain either
-                    ['name' => $no, 'description' => $yes],
-                ],
-            ],
-            'assert' => [
-                'tags' => [
-                    ['name' => $no],
-                    ['name' => $yes],
-                    ['name' => $no, 'description' => $yes],
-                ],
-            ] + $assertDefaults,
-        ];
+            yield \sprintf('indexed collection merge (%s)', $mode) => [
+                'setup' => static function () use ($setupDefaults, $no): Specification {
+                    $specification = $setupDefaults();
+                    $specification->schemas[] = new OA\Schema(title: $no, component: $no);
 
-        yield [
-            // heavy nested merge array
-            'setup' => $setupDefaults,
-            'merge' => $merge = [
-                'servers' => [
-                    ['url' => 'http'],
-                    ['url' => 'https'],
+                    return $specification;
+                },
+                'merge' => [
+                    'components' => [
+                        'schemas' => [
+                            $no => ['title' => $yes, 'description' => $yes],
+                        ],
+                    ],
                 ],
-                'paths' => [
-                    '/path/to/resource' => [
-                        'get' => [
-                            'responses' => [
-                                '200' => [
-                                    '$ref' => '#/components/responses/default',
+                'overwrite' => $overwrite,
+                'assert' => [
+                    'components' => [
+                        'schemas' => [
+                            $no => ['title' => $overwrite ? $yes : $no, 'description' => $yes],
+                        ],
+                    ],
+                ] + $assertDefaults,
+            ];
+
+            yield \sprintf('collection merge (%s)', $mode) => [
+                'setup' => static function () use ($setupDefaults, $no): Specification {
+                    $specification = $setupDefaults();
+                    $specification->tags[] = new OA\Tag(name: $no);
+
+                    return $specification;
+                },
+                'merge' => [
+                    'tags' => [
+                        // a new tag is appended
+                        ['name' => $yes],
+                        // an identical tag is not appended
+                        ['name' => $no],
+                        // the classic model appended this one (tag names must be unique, the classic test
+                        // noted it "should not append since the name already exists"); tags are now told
+                        // apart by name, so it is merged into the existing tag instead
+                        ['name' => $no, 'description' => $yes],
+                    ],
+                ],
+                'overwrite' => $overwrite,
+                'assert' => [
+                    'tags' => [
+                        ['name' => $no, 'description' => $yes],
+                        ['name' => $yes],
+                    ],
+                ] + $assertDefaults,
+            ];
+
+            yield \sprintf('collection merge of an existing tag (%s)', $mode) => [
+                'setup' => static function () use ($setupDefaults, $no): Specification {
+                    $specification = $setupDefaults();
+                    $specification->tags[] = new OA\Tag(name: $no, description: $no);
+
+                    return $specification;
+                },
+                'merge' => [
+                    'tags' => [
+                        ['name' => $no, 'description' => $yes],
+                    ],
+                ],
+                'overwrite' => $overwrite,
+                'assert' => [
+                    'tags' => [
+                        ['name' => $no, 'description' => $overwrite ? $yes : $no],
+                    ],
+                ] + $assertDefaults,
+            ];
+
+            yield \sprintf('operation merge (%s)', $mode) => [
+                'setup' => static function () use ($setupDefaults, $no): Specification {
+                    $specification = $setupDefaults();
+                    $specification->operations[] = new OA\Operation(
+                        path: '/foo',
+                        method: 'get',
+                        summary: $no,
+                        tags: [$no],
+                        parameters: [new OA\Parameter(name: 'bar', in: 'query', description: $no)],
+                        responses: [new OA\Response(response: 200, description: $no)],
+                        x: ['foo' => $no],
+                    );
+
+                    return $specification;
+                },
+                'merge' => [
+                    'paths' => [
+                        '/foo' => [
+                            'get' => [
+                                'summary' => $yes,
+                                'description' => $yes,
+                                'tags' => [$yes],
+                                'parameters' => [
+                                    ['name' => 'bar', 'in' => 'query', 'description' => $yes, 'required' => true],
+                                    ['name' => 'bar', 'in' => 'header'],
                                 ],
-                            ],
-                            'requestBody' => [
-                                'description' => 'request foo',
-                                'content' => [
-                                    'foo-request' => [
-                                        'schema' => [
-                                            'type' => 'object',
-                                            'required' => ['baz', 'bar'],
-                                        ],
-                                    ],
+                                'responses' => [
+                                    '200' => ['description' => $yes],
+                                    '404' => ['description' => $yes],
                                 ],
+                                'x-foo' => $yes,
+                                'x-bar' => $yes,
                             ],
                         ],
                     ],
                 ],
-                'tags' => [
-                    ['name' => 'baz'],
-                    ['name' => 'foo'],
-                    ['name' => 'baz'],
-                    ['name' => 'foo'],
-                    ['name' => 'foo'],
+                'overwrite' => $overwrite,
+                'assert' => [
+                    'paths' => [
+                        '/foo' => [
+                            'get' => [
+                                'summary' => $overwrite ? $yes : $no,
+                                'description' => $yes,
+                                // lists of scalars are merged into a list of unique values
+                                'tags' => [$no, $yes],
+                                // parameters are told apart by name and location
+                                'parameters' => [
+                                    ['name' => 'bar', 'in' => 'query', 'description' => $overwrite ? $yes : $no, 'required' => true],
+                                    ['name' => 'bar', 'in' => 'header'],
+                                ],
+                                // responses are told apart by status code
+                                'responses' => [
+                                    '200' => ['description' => $overwrite ? $yes : $no],
+                                    '404' => ['description' => $yes],
+                                ],
+                                'x-foo' => $overwrite ? $yes : $no,
+                                'x-bar' => $yes,
+                            ],
+                        ],
+                    ],
+                ] + $assertDefaults,
+            ];
+        }
+
+        yield 'Parse server url with variables, see https://github.com/nelmio/NelmioApiDocBundle/issues/1691' => [
+            'setup' => $setupDefaults,
+            'merge' => [
+                'servers' => [
+                    [
+                        'url' => 'https://api.example.com/secured/{version}',
+                        'variables' => ['version' => ['default' => 'v1']],
+                    ],
                 ],
-                'components' => [
-                    'responses' => [
-                        'default' => [
-                            'description' => 'default response',
-                            'headers' => [
-                                'foo-header' => [
+            ],
+            'overwrite' => false,
+            'assert' => [
+                'servers' => [
+                    [
+                        'url' => 'https://api.example.com/secured/{version}',
+                        'variables' => ['version' => ['default' => 'v1']],
+                    ],
+                ],
+            ] + $assertDefaults,
+        ];
+
+        $merge = [
+            'servers' => [
+                ['url' => 'http'],
+                ['url' => 'https'],
+            ],
+            'paths' => [
+                '/path/to/resource' => [
+                    'get' => [
+                        'responses' => [
+                            '200' => [
+                                '$ref' => '#/components/responses/default',
+                            ],
+                        ],
+                        'requestBody' => [
+                            'description' => 'request foo',
+                            'content' => [
+                                'foo-request' => [
                                     'schema' => [
-                                        'type' => 'array',
-                                        'items' => [
-                                            'type' => 'string',
-                                            'enum' => ['foo', 'bar', 'baz'],
-                                        ],
+                                        'type' => 'object',
+                                        'required' => ['baz', 'bar'],
                                     ],
                                 ],
                             ],
@@ -771,15 +581,46 @@ class UtilTest extends TestCase
                     ],
                 ],
             ],
-            'assert' => array_merge(
-                $assertDefaults,
-                $merge,
-                ['tags' => \array_slice($merge['tags'], 0, 2, true)]
-            ),
+            'tags' => [
+                ['name' => 'baz'],
+                ['name' => 'foo'],
+                ['name' => 'baz'],
+                ['name' => 'foo'],
+                ['name' => 'foo'],
+            ],
+            'components' => [
+                'responses' => [
+                    'default' => [
+                        'description' => 'default response',
+                        'headers' => [
+                            'foo-header' => [
+                                'schema' => [
+                                    'type' => 'array',
+                                    'items' => [
+                                        'type' => 'string',
+                                        'enum' => ['foo', 'bar', 'baz'],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $heavyAssert = array_merge(
+            $assertDefaults,
+            $merge,
+            ['tags' => \array_slice($merge['tags'], 0, 2, true)]
+        );
+
+        yield 'heavy nested merge array' => [
+            'setup' => $setupDefaults,
+            'merge' => $merge,
+            'overwrite' => false,
+            'assert' => $heavyAssert,
         ];
 
-        yield [
-            // heavy nested merge array object
+        yield 'heavy nested merge array object' => [
             'setup' => $setupDefaults,
             'merge' => new \ArrayObject([
                 'servers' => [
@@ -834,273 +675,211 @@ class UtilTest extends TestCase
                     ],
                 ]),
             ]),
-            'assert' => array_merge(
-                $assertDefaults,
-                $merge,
-                ['tags' => \array_slice($merge['tags'], 0, 2, true)]
-            ),
+            'overwrite' => false,
+            'assert' => $heavyAssert,
         ];
 
-        yield [
-            // heavy nested merge swagger instance
+        // the classic Util::merge() also accepted a whole OA\OpenApi annotation; a specification is now
+        // built from its spec attributes, merged with the attribute level helpers
+        yield 'heavy nested merge spec attributes' => [
             'setup' => $setupDefaults,
-            'merge' => self::createObj(OA\OpenApi::class, [
-                'servers' => [
-                    self::createObj(OA\Server::class, ['url' => 'http']),
-                    self::createObj(OA\Server::class, ['url' => 'https']),
-                ],
-                'paths' => [
-                    self::createObj(OA\PathItem::class, [
-                        'path' => '/path/to/resource',
-                        'get' => self::createObj(OA\Get::class, [
-                            'responses' => [
-                                self::createObj(OA\Response::class, [
-                                    'response' => '200',
-                                    'ref' => '#/components/responses/default',
-                                ]),
-                            ],
-                            'requestBody' => self::createObj(OA\RequestBody::class, [
-                                'description' => 'request foo',
-                                'content' => [
-                                    self::createObj(OA\MediaType::class, [
-                                        'mediaType' => 'foo-request',
-                                        'schema' => self::createObj(OA\Schema::class, [
-                                            'type' => 'object',
-                                            'required' => ['baz', 'bar'],
-                                        ]),
-                                    ]),
-                                ],
-                            ]),
-                        ]),
-                    ]),
-                ],
-                'tags' => [
-                    self::createObj(OA\Tag::class, ['name' => 'baz']),
-                    self::createObj(OA\Tag::class, ['name' => 'foo']),
-                    self::createObj(OA\Tag::class, ['name' => 'baz']),
-                    self::createObj(OA\Tag::class, ['name' => 'foo']),
-                    self::createObj(OA\Tag::class, ['name' => 'foo']),
-                ],
-                'components' => self::createObj(OA\Components::class, [
-                    'responses' => [
-                        self::createObj(OA\Response::class, [
-                            'response' => 'default',
-                            'description' => 'default response',
-                            'headers' => [
-                                self::createObj(OA\Header::class, [
-                                    'header' => 'foo-header',
-                                    'schema' => self::createObj(OA\Schema::class, [
-                                        'type' => 'array',
-                                        'items' => self::createObj(OA\Items::class, [
-                                            'type' => 'string',
-                                            'enum' => ['foo', 'bar', 'baz'],
-                                        ]),
-                                    ]),
-                                ]),
-                            ],
-                        ]),
+            'merge' => static function (Specification $specification, bool $overwrite): void {
+                $specification->servers = Util::mergeList($specification->servers, [
+                    new OA\Server(url: 'http'),
+                    new OA\Server(url: 'https'),
+                ], $overwrite);
+
+                Util::mergeAttribute(Util::getOperation($specification, '/path/to/resource', 'get'), new OA\Operation(
+                    requestBody: new OA\RequestBody(
+                        description: 'request foo',
+                        content: [
+                            new OA\MediaType(
+                                mediaType: 'foo-request',
+                                schema: new OA\Schema(type: 'object', required: ['baz', 'bar']),
+                            ),
+                        ],
+                    ),
+                    responses: [
+                        new OA\Response(response: '200', ref: '#/components/responses/default'),
                     ],
-                ]),
-            ]),
-            'assert' => array_merge(
-                $assertDefaults,
-                $merge,
-                ['tags' => \array_slice($merge['tags'], 0, 2, true)]
-            ),
+                ), $overwrite);
+
+                $specification->tags = Util::mergeList($specification->tags, [
+                    new OA\Tag(name: 'baz'),
+                    new OA\Tag(name: 'foo'),
+                    new OA\Tag(name: 'baz'),
+                    new OA\Tag(name: 'foo'),
+                    new OA\Tag(name: 'foo'),
+                ], $overwrite);
+
+                $specification->responses[] = new OA\Response(
+                    description: 'default response',
+                    headers: [
+                        new OA\Header(
+                            header: 'foo-header',
+                            schema: new OA\Schema(
+                                type: 'array',
+                                items: new OA\Schema(type: 'string', enum: ['foo', 'bar', 'baz']),
+                            ),
+                        ),
+                    ],
+                    component: 'default',
+                );
+            },
+            'overwrite' => false,
+            'assert' => $heavyAssert,
         ];
     }
 
-    public function testGetTag(): void
+    public function testMergeDocumentKeepsTheRequestBodyOfAGetOperation(): void
     {
-        $api = self::createObj(OA\OpenApi::class, ['_context' => new Context()]);
-        self::assertEquals(Generator::UNDEFINED, $api->tags);
-
-        $tag = Util::getTag($api, 'foo');
-        self::assertEquals('foo', $tag->name);
-        self::assertEquals(Generator::UNDEFINED, $tag->description);
-        self::assertEquals(Generator::UNDEFINED, $tag->externalDocs);
-
-        self::assertIsArray($api->tags);
-
-        $api->tags[] = self::createObj(OA\Tag::class, ['name' => 'bar', 'description' => 'baz']);
-        $tag = Util::getTag($api, 'bar');
-        self::assertEquals('bar', $tag->name);
-        self::assertEquals('baz', $tag->description);
-    }
-
-    public function testCreateWeakContextWithNullParentReturnsContext(): void
-    {
-        $this->expectNotToPerformAssertions();
-        Util::createWeakContext(null);
-    }
-
-    public function testCreateWeakContextCopiesSelectedParentFields(): void
-    {
-        $parent = new Context([
-            'version' => '3.0.0',
-            'line' => 42,
-            'character' => 7,
-            'namespace' => 'App\\Api',
-            'class' => 'Foo',
-            'interface' => 'FooInterface',
-            'trait' => 'BarTrait',
-            'method' => 'bar',
-            'property' => 'baz',
-            'logger' => null,
+        $specification = new Specification();
+        Util::mergeDocument($specification, [
+            'paths' => [
+                '/path/to/resource' => [
+                    'get' => [
+                        'requestBody' => [
+                            'description' => 'request foo',
+                            'content' => [
+                                'foo-request' => [
+                                    'schema' => [
+                                        'type' => 'object',
+                                        'required' => ['baz', 'bar'],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
         ]);
-        $weak = Util::createWeakContext($parent, ['custom' => 'extra']);
 
-        self::assertSame('3.0.0', $weak->version);
-        self::assertSame(42, $weak->line);
-        self::assertSame(7, $weak->character);
-        self::assertSame('App\\Api', $weak->namespace);
-        self::assertSame('Foo', $weak->class);
-        self::assertSame('FooInterface', $weak->interface);
-        self::assertSame('BarTrait', $weak->trait);
-        self::assertSame('bar', $weak->method);
-        self::assertSame('baz', $weak->property);
-        self::assertSame('extra', $weak->custom);
+        $requestBody = Util::getOperation($specification, '/path/to/resource', 'get')->requestBody;
+        self::assertInstanceOf(OA\RequestBody::class, $requestBody);
+        self::assertSame('request foo', $requestBody->description);
+        $schema = Util::getMediaType($requestBody, 'foo-request')->schema;
+        self::assertInstanceOf(OA\Schema::class, $schema);
+        self::assertSame('object', $schema->type);
+        self::assertSame(['baz', 'bar'], $schema->required);
+        self::assertCount(1, $specification->operations);
     }
 
-    public function testMergeFromAbstractAnnotation(): void
+    public function testMergeFromAttribute(): void
     {
-        $schema = self::createObj(OA\Schema::class, ['description' => 'old', 'title' => 'first']);
-        $from = self::createObj(OA\Schema::class, ['description' => 'new', 'title' => 'second']);
-        Util::merge($schema, $from, true);
+        $schema = new OA\Schema(title: 'first', description: 'old');
+        Util::merge($schema, new OA\Schema(title: 'second', description: 'new'), true);
 
         self::assertSame('new', $schema->description);
         self::assertSame('second', $schema->title);
+
+        $schema = new OA\Schema(title: 'first', description: 'old');
+        Util::merge($schema, new OA\Schema(title: 'second', description: 'new', format: 'date'), false);
+
+        self::assertSame('old', $schema->description);
+        self::assertSame('first', $schema->title);
+        self::assertSame('date', $schema->format);
+    }
+
+    public function testMergeFromArray(): void
+    {
+        $schema = new OA\Schema(title: 'first');
+        Util::merge($schema, ['title' => 'second', 'description' => 'new', 'x-foo' => 'bar'], false);
+
+        self::assertSame('first', $schema->title);
+        self::assertSame('new', $schema->description);
+        self::assertSame(['foo' => 'bar'], $schema->x);
+
+        Util::merge($schema, new \ArrayObject(['title' => 'second']), true);
+        self::assertSame('second', $schema->title);
+    }
+
+    public function testMergeDocumentAddsThenMergesTheExternalDocs(): void
+    {
+        $specification = new Specification();
+
+        Util::mergeDocument($specification, ['externalDocs' => ['url' => 'https://example.com']]);
+        Util::mergeDocument($specification, ['externalDocs' => ['url' => 'https://example.org', 'description' => 'More']]);
+
+        self::assertCount(1, $specification->externalDocs);
+        self::assertSame('https://example.com', $specification->externalDocs[0]->url);
+        self::assertSame('More', $specification->externalDocs[0]->description);
+    }
+
+    public function testMergeDocumentMergesThePathLevelFields(): void
+    {
+        $specification = new Specification();
+
+        Util::mergeDocument($specification, ['paths' => ['/foo' => ['summary' => 'Foo']]]);
+        Util::mergeDocument($specification, ['paths' => ['/foo' => ['summary' => 'Bar', 'description' => 'All about foo']]]);
+
+        $pathItem = Util::getPathItem($specification, '/foo');
+        self::assertSame('Foo', $pathItem->summary);
+        self::assertSame('All about foo', $pathItem->description);
+    }
+
+    public function testMergeNormalizesDecodedObjects(): void
+    {
+        $schema = new OA\Schema();
+        $decoded = json_decode('{"type": "integer", "example": 7}', false, 512, \JSON_THROW_ON_ERROR);
+
+        Util::merge($schema, ['allOf' => [$decoded]]);
+
+        self::assertInstanceOf(OA\Schema::class, $schema->allOf[0]);
+        self::assertSame('integer', $schema->allOf[0]->type);
+        self::assertSame(7, $schema->allOf[0]->example);
+    }
+
+    public function testMergeKeepsOrReplacesListsThatAreNeitherAttributesNorScalars(): void
+    {
+        $schema = new OA\Schema(example: [[1, 2]]);
+
+        Util::merge($schema, new OA\Schema(example: [[3, 4]]));
+        self::assertSame([[1, 2]], $schema->example);
+
+        Util::merge($schema, new OA\Schema(example: [[3, 4]]), true);
+        self::assertSame([[3, 4]], $schema->example);
+    }
+
+    public function testMergeCompletesOrReplacesMaps(): void
+    {
+        $schema = new OA\Schema(example: ['a' => 1, 'b' => 2]);
+
+        Util::merge($schema, new OA\Schema(example: ['b' => 3, 'c' => 4]));
+        self::assertSame(['a' => 1, 'b' => 2, 'c' => 4], $schema->example);
+
+        Util::merge($schema, new OA\Schema(example: ['b' => 5]), true);
+        self::assertSame(['a' => 1, 'b' => 5, 'c' => 4], $schema->example);
+    }
+
+    public function testMergeArrayIntoPropertyMergesItsSchema(): void
+    {
+        $property = new OA\Property(property: 'foo');
+        Util::merge($property, ['type' => 'string', 'format' => 'date']);
+
+        self::assertSame('foo', $property->property);
+        self::assertSame('string', $property->schema?->type);
+        self::assertSame('date', $property->schema->format);
     }
 
     public function testMergeMergesStringArrayTagsOnOperation(): void
     {
-        $operation = self::createObj(OA\Get::class, ['tags' => ['a']]);
-        Util::merge($operation, ['tags' => ['b']], false);
+        $operation = new OA\Operation(tags: ['a']);
+        Util::merge($operation, ['tags' => ['b', 'a']], false);
 
         self::assertSame(['a', 'b'], $operation->tags);
     }
 
-    public function testGetSchemaPropertyNameReturnsNullWhenPropertiesUndefined(): void
-    {
-        $schema = self::createObj(OA\Schema::class, []);
-        $prop = self::createObj(OA\Property::class, ['property' => 'x']);
-
-        self::assertNull(Util::getSchemaPropertyName($schema, $prop));
-    }
-
-    public function testGetSchemaPropertyNameReturnsNameWhenPropertyMatches(): void
-    {
-        $prop = self::createObj(OA\Property::class, ['property' => 'fieldName']);
-        $schema = self::createObj(OA\Schema::class, ['properties' => [$prop]]);
-
-        self::assertSame('fieldName', Util::getSchemaPropertyName($schema, $prop));
-    }
-
-    public function testGetSchemaPropertyNameReturnsNullWhenPropertyMemberUndefined(): void
-    {
-        $prop = self::createObj(OA\Property::class, []);
-        $schema = self::createObj(OA\Schema::class, ['properties' => [$prop]]);
-
-        self::assertNull(Util::getSchemaPropertyName($schema, $prop));
-    }
-
-    public function testGetSchemaPropertyNameReturnsNullWhenPropertyNotInList(): void
-    {
-        $listed = self::createObj(OA\Property::class, ['property' => 'a']);
-        $other = self::createObj(OA\Property::class, ['property' => 'b']);
-        $schema = self::createObj(OA\Schema::class, ['properties' => [$listed]]);
-
-        self::assertNull(Util::getSchemaPropertyName($schema, $other));
-    }
-
-    public function testModifyAnnotationValueSetsWhenStillDefault(): void
-    {
-        $parameter = self::createObj(OA\Parameter::class, []);
-        Util::modifyAnnotationValue($parameter, 'description', 'Documented');
-
-        self::assertSame('Documented', $parameter->description);
-    }
-
-    public function testModifyAnnotationValueDoesNothingWhenAlreadySet(): void
-    {
-        $parameter = self::createObj(OA\Parameter::class, ['description' => 'Original']);
-        Util::modifyAnnotationValue($parameter, 'description', 'Ignored');
-
-        self::assertSame('Original', $parameter->description);
-    }
-
-    public function testGetSchemaCreatesComponentsWhenOpenApiContextUninitialized(): void
-    {
-        $ref = new \ReflectionClass(OA\OpenApi::class);
-        /** @var OA\OpenApi $api */
-        $api = $ref->newInstanceWithoutConstructor();
-
-        $schema = Util::getSchema($api, 'NoContextModel');
-
-        self::assertInstanceOf(OA\Components::class, $api->components);
-        self::assertSame('NoContextModel', $schema->schema);
-    }
-
-    public function testGetSchemaCreatesComponentsUsingExistingOpenApiContext(): void
-    {
-        $existingContext = new Context(['fromExisting' => true]);
-        $api = self::createObj(OA\OpenApi::class, ['_context' => $existingContext]);
-
-        $schema = Util::getSchema($api, 'ExistingCtxModel');
-
-        self::assertInstanceOf(OA\Components::class, $api->components);
-        self::assertSame('ExistingCtxModel', $schema->schema);
-    }
-
-    public function assertIsNested(OA\AbstractAnnotation $parent, OA\AbstractAnnotation $child): void
-    {
-        self::assertTrue($child->_context->is('nested'));
-        self::assertSame($parent, $child->_context->nested);
-    }
-
-    public function assertIsConnectedToRootContext(OA\AbstractAnnotation $annotation): void
-    {
-        $this->assertContextIsConnectedToRootContext($annotation->_context);
-    }
-
-    public function assertContextIsConnectedToRootContext(Context $context): void
-    {
-        self::assertSame($this->rootContext, $context->root());
-    }
-
     /**
-     * @param array<mixed> $setup
-     *
-     * @return array<mixed>
+     * @return array<string, mixed>
      */
-    private function getSetupPropertiesWithoutClass(array $setup): array
+    private static function build(Specification $specification): array
     {
-        return array_filter($setup, static function ($k) {return 'class' !== $k; }, \ARRAY_FILTER_USE_KEY);
-    }
+        $builder = new OpenApiBuilder();
+        // the classic test asserted on the merged document only, without the tags of the operations
+        // added to the document tags
+        $builder->removeAugmenter(Augmenter\Tags::class);
 
-    /**
-     * @return array<mixed>
-     */
-    private function getNonDefaultProperties(OA\AbstractAnnotation $object): array
-    {
-        $objectVars = get_object_vars($object);
-        $classVars = get_class_vars($object::class);
-        $props = [];
-        foreach ($objectVars as $key => $value) {
-            if ($value !== $classVars[$key] && !str_starts_with($key, '_')) {
-                $props[$key] = $value;
-            }
-        }
-
-        return $props;
-    }
-
-    /**
-     * @param class-string<OA\AbstractAnnotation> $className
-     * @param array<string, mixed>                $props
-     */
-    private static function createObj(string $className, array $props = []): object
-    {
-        return new $className($props + ['_context' => new Context()]);
+        // decoded from JSON, as the classic test did
+        return json_decode(json_encode($builder->build($specification), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
     }
 }

@@ -11,11 +11,10 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional;
 
-use OpenApi\Annotations\Server;
-use OpenApi\Context;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Yaml\Yaml;
 
 class SwaggerUiTest extends WebTestCase
 {
@@ -40,7 +39,7 @@ class SwaggerUiTest extends WebTestCase
         self::assertEquals('UTF-8', $response->getCharset());
         self::assertEquals('text/html; charset=UTF-8', $response->headers->get('Content-Type'));
 
-        $expected = json_decode($this->getOpenApiDefinition()->toJson(), true);
+        $expected = json_decode(json_encode($this->getOpenApiDefinition(), \JSON_THROW_ON_ERROR), true);
         $expected['servers'] = [
             ['url' => 'http://api.example.com/app_dev.php'],
         ];
@@ -57,7 +56,7 @@ class SwaggerUiTest extends WebTestCase
         self::assertEquals('UTF-8', $response->getCharset());
         self::assertEquals('text/html; charset=UTF-8', $response->headers->get('Content-Type'));
 
-        $expected = json_decode($this->getOpenApiDefinition()->toJson(), true);
+        $expected = json_decode(json_encode($this->getOpenApiDefinition(), \JSON_THROW_ON_ERROR), true);
         $expected['servers'] = [
             ['url' => 'http://api.example.com/app_dev.php'],
         ];
@@ -75,7 +74,7 @@ class SwaggerUiTest extends WebTestCase
         self::assertEquals('UTF-8', $response->getCharset());
         self::assertEquals('text/html; charset=UTF-8', $response->headers->get('Content-Type'));
 
-        $expected = json_decode($this->getOpenApiDefinition()->toJson(), true);
+        $expected = json_decode(json_encode($this->getOpenApiDefinition(), \JSON_THROW_ON_ERROR), true);
         $expected['servers'] = [
             ['url' => 'http://api.example.com/app_dev.php'],
         ];
@@ -97,7 +96,7 @@ class SwaggerUiTest extends WebTestCase
         self::assertEquals(200, $response->getStatusCode());
         self::assertEquals('text/html; charset=UTF-8', $response->headers->get('Content-Type'));
 
-        $expected = json_decode($this->getOpenApiDefinition('test')->toJson(), true);
+        $expected = json_decode(json_encode($this->getOpenApiDefinition('test'), \JSON_THROW_ON_ERROR), true);
         $expected['servers'] = [
             ['url' => 'http://api.example.com/app_dev.php'],
         ];
@@ -113,7 +112,7 @@ class SwaggerUiTest extends WebTestCase
         self::assertEquals(200, $response->getStatusCode());
         self::assertEquals('application/json', $response->headers->get('Content-Type'));
 
-        $expected = json_decode($this->getOpenApiDefinition()->toJson(), true);
+        $expected = json_decode(json_encode($this->getOpenApiDefinition(), \JSON_THROW_ON_ERROR), true);
         $expected['servers'] = [
             ['url' => 'http://api.example.com/app_dev.php'],
         ];
@@ -137,9 +136,15 @@ class SwaggerUiTest extends WebTestCase
         self::assertEquals(200, $response->getStatusCode());
         self::assertEquals('text/x-yaml; charset=UTF-8', $response->headers->get('Content-Type'));
 
-        $spec = $this->getOpenApiDefinition();
-        $spec->servers = [new Server(['url' => 'http://api.example.com/app_dev.php', '_context' => new Context()])];
-        $expected = $spec->toYaml();
+        // the servers go right after the info, where they are in the document
+        $spec = [];
+        foreach ($this->getOpenApiDefinition() as $key => $value) {
+            $spec[$key] = $value;
+            if ('info' === $key) {
+                $spec['servers'] = [['url' => 'http://api.example.com/app_dev.php']];
+            }
+        }
+        $expected = Yaml::dump(json_decode(json_encode($spec, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR)), 10, 2, Yaml::DUMP_OBJECT_AS_MAP | Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
 
         self::assertEquals($expected, $response->getContent());
     }

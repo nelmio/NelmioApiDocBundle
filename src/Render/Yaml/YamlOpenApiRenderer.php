@@ -13,7 +13,7 @@ namespace Nelmio\ApiDocBundle\Render\Yaml;
 
 use Nelmio\ApiDocBundle\Render\OpenApiRenderer;
 use Nelmio\ApiDocBundle\Render\RenderOpenApi;
-use OpenApi\Annotations\OpenApi;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * @internal
@@ -25,8 +25,9 @@ class YamlOpenApiRenderer implements OpenApiRenderer
         return RenderOpenApi::YAML;
     }
 
-    public function render(OpenApi $spec, array $options = []): string
+    public function render(array $spec, array $options = []): string
     {
-        return $spec->toYaml();
+        // Dumped from JSON, so keys like `'200'` stay strings and maps stay objects
+        return Yaml::dump(json_decode(json_encode($spec, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR)), 10, 2, Yaml::DUMP_OBJECT_AS_MAP | Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
     }
 }

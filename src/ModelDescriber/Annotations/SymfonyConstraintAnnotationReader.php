@@ -12,10 +12,8 @@
 namespace Nelmio\ApiDocBundle\ModelDescriber\Annotations;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use Nelmio\ApiDocBundle\Util\SetsContextTrait;
-use OpenApi\Annotations as OA;
-use OpenApi\Context;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Undefined;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -24,12 +22,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 class SymfonyConstraintAnnotationReader
 {
-    use SetsContextTrait;
-
-    /**
-     * @var OA\Schema
-     */
-    private $schema;
+    private ?OA\Schema $schema = null;
 
     private bool $useValidationGroups;
 
@@ -39,14 +32,14 @@ class SymfonyConstraintAnnotationReader
     }
 
     /**
-     * Update the given property and schema with defined Symfony constraints.
+     * Update the schema of a property, and the required properties of the model schema, with defined Symfony constraints.
      *
      * @param \ReflectionProperty|\ReflectionMethod $reflection
      * @param string[]|null                         $validationGroups
      */
-    public function updateProperty($reflection, OA\Property $property, ?array $validationGroups = null): void
+    public function updateProperty($reflection, OA\Schema $property, ?array $validationGroups = null): void
     {
-        foreach ($this->getAttributes($property->_context, $reflection, $validationGroups) as $outerAttribute) {
+        foreach ($this->getAttributes($reflection, $validationGroups) as $outerAttribute) {
             $innerAttributes = $outerAttribute instanceof Assert\Compound || $outerAttribute instanceof Assert\Sequentially
                 ? $outerAttribute->constraints
                 : [$outerAttribute];
@@ -59,7 +52,7 @@ class SymfonyConstraintAnnotationReader
      * @param \ReflectionProperty|\ReflectionMethod $reflection
      * @param Constraint[]                          $attributes
      */
-    private function processPropertyAttributes($reflection, OA\Property $property, array $attributes): void
+    private function processPropertyAttributes($reflection, OA\Schema $property, array $attributes): void
     {
         foreach ($attributes as $attribute) {
             if ($attribute instanceof Assert\NotBlank || $attribute instanceof Assert\NotNull) {
@@ -78,11 +71,11 @@ class SymfonyConstraintAnnotationReader
                     return;
                 }
 
-                if (!Generator::isDefault($property->default)) {
+                if (Undefined::UNDEFINED !== $property->default) {
                     return;
                 }
 
-                $existingRequiredFields = Generator::UNDEFINED !== $this->schema->required ? $this->schema->required : [];
+                $existingRequiredFields = $this->schema->required ?? [];
                 $existingRequiredFields[] = $propertyName;
 
                 $this->schema->required = array_values(array_unique($existingRequiredFields));
@@ -156,7 +149,7 @@ class SymfonyConstraintAnnotationReader
         if (null === $newPattern) {
             return;
         }
-        if (Generator::UNDEFINED !== $property->pattern) {
+        if (null !== $property->pattern) {
             $property->pattern = \sprintf('%s, %s', $property->pattern, $newPattern);
         } else {
             $property->pattern = $newPattern;
@@ -191,12 +184,15 @@ class SymfonyConstraintAnnotationReader
         $setEnumOnThis = $property;
         if ($choice->multiple) {
             Util::modifyAnnotationValue($property, 'type', 'array');
-            $setEnumOnThis = Util::getChild($property, OA\Items::class);
+            if (!$property->items instanceof OA\Schema) {
+                $property->items = new OA\Schema();
+            }
+            $setEnumOnThis = $property->items;
         }
 
         // With match: false, the choices are the values that are not allowed
         if (!$choice->match) {
-            $setEnumOnThis->not = Util::createChild($setEnumOnThis, OA\Schema::class, ['enum' => array_values($enumValues)]);
+            $setEnumOnThis->not = new OA\Schema(enum: array_values($enumValues));
 
             return;
         }
@@ -210,18 +206,13 @@ class SymfonyConstraintAnnotationReader
      *
      * @return iterable<Constraint>
      */
-    private function getAttributes(Context $parentContext, $reflection, ?array $validationGroups): iterable
+    private function getAttributes($reflection, ?array $validationGroups): iterable
     {
-        // To correctly load OA attributes
-        $this->setContextFromReflection($parentContext, $reflection);
-
         foreach ($this->locateAttributes($reflection) as $attribute) {
             if (!$this->useValidationGroups || $this->isConstraintInGroup($attribute, $validationGroups)) {
                 yield $attribute;
             }
         }
-
-        $this->setContext(null);
     }
 
     /**

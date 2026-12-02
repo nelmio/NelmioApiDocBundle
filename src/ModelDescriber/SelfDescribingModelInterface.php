@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\ModelDescriber;
 
 use Nelmio\ApiDocBundle\Model\Model;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 
 /**
  * A self-describing model is a model able to describe its own schema through a static method call.

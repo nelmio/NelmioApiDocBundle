@@ -11,10 +11,10 @@
 
 namespace Nelmio\ApiDocBundle\RouteDescriber;
 
-use OpenApi\Annotations\OpenApi;
+use OpenApi\Specification;
 use Symfony\Component\Routing\Route;
 
 interface RouteDescriberInterface
 {
-    public function describe(OpenApi $api, Route $route, \ReflectionMethod $reflectionMethod): void;
+    public function describe(Specification $specification, Route $route, \ReflectionMethod $reflectionMethod): void;
 }

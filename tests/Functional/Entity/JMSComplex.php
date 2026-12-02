@@ -13,15 +13,15 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
 use JMS\Serializer\Annotation as Serializer;
 use Nelmio\ApiDocBundle\Attribute\Model;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 #[Serializer\ExclusionPolicy('all')]
-#[OA\Schema(
+#[OAS\Schema(
     required: ['id', 'user'],
     properties: [
-        new OA\Property(
+        new OAS\Property(
             property: 'virtual',
-            ref: new Model(type: JMSUser::class)
+            schema: new OAS\Schema(ref: new Model(type: JMSUser::class))
         ),
     ],
 )]
@@ -32,7 +32,7 @@ class JMSComplex
     #[Serializer\Groups(['list'])]
     private $id;
 
-    #[OA\Property(ref: new Model(type: JMSUser::class))]
+    #[OAS\Property(schema: new OAS\Schema(ref: new Model(type: JMSUser::class)))]
     #[Serializer\Expose]
     #[Serializer\Groups(['details'])]
     #[Serializer\SerializedName('user')]
@@ -46,7 +46,7 @@ class JMSComplex
     #[Serializer\VirtualProperty]
     #[Serializer\Expose]
     #[Serializer\Groups(['list'])]
-    #[OA\Property(ref: new Model(type: JMSUser::class))]
+    #[OAS\Property(schema: new OAS\Schema(ref: new Model(type: JMSUser::class)))]
     public function getVirtualFriend(): void
     {
     }

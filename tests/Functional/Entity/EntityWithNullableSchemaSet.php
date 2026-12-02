@@ -11,43 +11,43 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 class EntityWithNullableSchemaSet
 {
     /**
      * @var ?string
      */
-    #[OA\Property]
+    #[OAS\Property]
     public $nullablePropertyNullableNotSet;
 
     /**
      * @var ?string
      */
-    #[OA\Property(nullable: false)]
+    #[OAS\Property(schema: new OAS\Schema(nullable: false))]
     public $nullablePropertyNullableFalseSet;
 
     /**
      * @var ?string
      */
-    #[OA\Property(nullable: true)]
+    #[OAS\Property(schema: new OAS\Schema(nullable: true))]
     public $nullablePropertyNullableTrueSet;
 
     /**
      * @var string
      */
-    #[OA\Property]
+    #[OAS\Property]
     public $nonNullablePropertyNullableNotSet;
 
     /**
      * @var string
      */
-    #[OA\Property(nullable: false)]
+    #[OAS\Property(schema: new OAS\Schema(nullable: false))]
     public $nonNullablePropertyNullableFalseSet;
 
     /**
      * @var string
      */
-    #[OA\Property(nullable: true)]
+    #[OAS\Property(schema: new OAS\Schema(nullable: true))]
     public $nonNullablePropertyNullableTrueSet;
 }

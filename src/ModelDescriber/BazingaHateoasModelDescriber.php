@@ -20,7 +20,7 @@ use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -73,17 +73,17 @@ class BazingaHateoasModelDescriber implements ModelDescriberInterface, ModelRegi
             $context->pushPropertyMetadata($item);
 
             $embedded = $relation->getEmbedded();
-            $relationSchema = Util::getProperty($schema, null !== $relation->getEmbedded() ? '_embedded' : '_links');
+            $relationSchema = Util::getPropertySchema($schema, null !== $relation->getEmbedded() ? '_embedded' : '_links');
             $relationSchema->readOnly = true;
 
-            $property = Util::getProperty($relationSchema, $relation->getName());
+            $property = Util::getPropertySchema($relationSchema, $relation->getName());
             if (null !== $embedded && method_exists($embedded, 'getType') && null !== $embedded->getType()) {
                 $this->JMSModelDescriber->describeItem($embedded->getType(), $property, $context, $model->getSerializationContext());
             } else {
                 $property->type = 'object';
             }
             if (null !== $relation->getHref()) {
-                $hrefProp = Util::getProperty($property, 'href');
+                $hrefProp = Util::getPropertySchema($property, 'href');
                 $hrefProp->type = 'string';
                 $this->setAttributeProperties($relation, $property);
             }
@@ -113,10 +113,10 @@ class BazingaHateoasModelDescriber implements ModelDescriberInterface, ModelRegi
             || $this->getHateoasMetadata($model) instanceof ClassMetadata;
     }
 
-    private function setAttributeProperties(Relation $relation, OA\Property $subProperty): void
+    private function setAttributeProperties(Relation $relation, OA\Schema $subProperty): void
     {
         foreach ($relation->getAttributes() as $attribute => $value) {
-            $subSubProp = Util::getProperty($subProperty, $attribute);
+            $subSubProp = Util::getPropertySchema($subProperty, $attribute);
             switch (\gettype($value)) {
                 case 'integer':
                     $subSubProp->type = 'integer';

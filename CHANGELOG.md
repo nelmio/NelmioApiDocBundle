@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 6.0.0 (unreleased)
+
+
+### ⚠ BREAKING CHANGES
+
+* require `zircote/swagger-php` `^7.11` and build the document with its spec pipeline (`OpenApi\Spec`, `OpenApi\Specification`, augmenters, compilers) instead of the classic model deprecated by swagger-php 7.0 (`OpenApi\Annotations`, `OpenApi\Attributes`, `OpenApi\Generator`, processors). See [UPGRADE-6.0.md](UPGRADE-6.0.md).
+* classic `OpenApi\Attributes` on controllers and models are rejected with an exception; migrate them to `OpenApi\Spec` with swagger-php's `classic-to-spec` rector set.
+* `#[Model]` is an `OpenApi\Spec\Schema\Ref` (its class is read with `getType()`, the `$properties` constructor argument is removed); `#[Security]` no longer extends a swagger-php class and `#[Operation]` extends `OpenApi\Spec\Operation`.
+* the describer, route describer, route argument describer, model describer, property describer, type describer, self-describing model and renderer interfaces take spec types (`OpenApi\Specification`, `OpenApi\Spec\Schema`, `OpenApi\Spec\Operation`, compiled `array`).
+* processors (tag `nelmio_api_doc.swagger.processor`) are replaced by augmenters (tag `nelmio_api_doc.augmenter`); `OpenApiGenerator` is replaced by `OpenApiBuilder` (service `nelmio_api_doc.open_api.builder`).
+* `ApiDocGenerator::generate()` returns the compiled document as an array.
+
+
+### Features
+
+* support the swagger-php 7 spec attributes (`OpenApi\Spec\*`) on controllers and models ([#2848](https://github.com/nelmio/NelmioApiDocBundle/issues/2848))
+* no swagger-php class deprecated in 7.0 is extended, instantiated or loaded by the bundle
+
 ## [5.14.0](https://github.com/nelmio/NelmioApiDocBundle/compare/v5.13.2...v5.14.0) (2026-11-17)
 
 

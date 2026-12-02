@@ -11,9 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\TypeDescriber;
 
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations\Schema;
-use OpenApi\Generator;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\IntersectionType;
 
@@ -28,15 +26,9 @@ final class IntersectionDescriber implements TypeDescriberInterface, TypeDescrib
 
     public function describe(Type $type, Schema $schema, array $context = []): void
     {
-        $weakContext = Util::createWeakContext($schema->_context);
         foreach ($type->getTypes() as $innerType) {
-            if (Generator::UNDEFINED === $schema->allOf) {
-                $schema->allOf = [];
-            }
-
-            $schema->allOf[] = $childSchema = new Schema([
-                '_context' => $weakContext,
-            ]);
+            $schema->allOf ??= [];
+            $schema->allOf[] = $childSchema = new Schema();
 
             $this->describer->describe($innerType, $childSchema, $context);
         }

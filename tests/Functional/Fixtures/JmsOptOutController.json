@@ -100,7 +100,8 @@
                         "type": "string"
                     },
                     "last_update": {
-                        "type": "date"
+                        "type": "string",
+                        "format": "date"
                     },
                     "friends": {
                         "type": "array",

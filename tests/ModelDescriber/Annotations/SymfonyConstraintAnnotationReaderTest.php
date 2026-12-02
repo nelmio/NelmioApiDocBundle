@@ -12,10 +12,9 @@
 namespace Nelmio\ApiDocBundle\Tests\ModelDescriber\Annotations;
 
 use Nelmio\ApiDocBundle\ModelDescriber\Annotations\SymfonyConstraintAnnotationReader;
+use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\Tests\ModelDescriber\Annotations\Fixture as CustomAssert;
-use OpenApi\Annotations as OA;
-use OpenApi\Context;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Constraint;
@@ -34,15 +33,15 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
             public $property2;
         };
 
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property2'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
+        Util::getProperty($schema, 'property2');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property2'), $schema->properties[1]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property2'), $schema->properties[1]->schema);
 
         // expect required to be numeric array with sequential keys (not [0 => ..., 2 => ...])
         self::assertEquals($schema->required, ['property1', 'property2']);
@@ -51,15 +50,15 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideOptionalProperty')]
     public function testOptionalProperty(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property2'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
+        Util::getProperty($schema, 'property2');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property2'), $schema->properties[1]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property2'), $schema->properties[1]->schema);
 
         // expect required to be numeric array with sequential keys (not [0 => ..., 2 => ...])
         self::assertEquals($schema->required, ['property2']);
@@ -79,16 +78,16 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideAssertChoiceResultsInNumericArray')]
     public function testAssertChoiceResultsInNumericArray(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
         // expect enum to be numeric array with sequential keys (not [1 => "active", 2 => "active"])
-        self::assertEquals($schema->properties[0]->enum, ['active', 'blocked']);
+        self::assertEquals($schema->properties[0]->schema->enum, ['active', 'blocked']);
     }
 
     public static function provideAssertChoiceResultsInNumericArray(): \Generator
@@ -108,16 +107,16 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideMultipleChoiceConstraintsApplyEnumToItems')]
     public function testMultipleChoiceConstraintsApplyEnumToItems(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertInstanceOf(OA\Items::class, $schema->properties[0]->items);
-        self::assertEquals($schema->properties[0]->items->enum, ['one', 'two']);
+        self::assertInstanceOf(OA\Schema::class, $schema->properties[0]->schema->items);
+        self::assertEquals($schema->properties[0]->schema->items->enum, ['one', 'two']);
     }
 
     public static function provideMultipleChoiceConstraintsApplyEnumToItems(): \Generator
@@ -131,17 +130,17 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideChoiceConstraintsWithMatchFalseApplyNotEnum')]
     public function testChoiceConstraintsWithMatchFalseApplyNotEnum(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertTrue(Generator::isDefault($schema->properties[0]->enum));
-        self::assertInstanceOf(OA\Schema::class, $schema->properties[0]->not);
-        self::assertEquals($schema->properties[0]->not->enum, ['one', 'two']);
+        self::assertNull($schema->properties[0]->schema->enum);
+        self::assertInstanceOf(OA\Schema::class, $schema->properties[0]->schema->not);
+        self::assertEquals($schema->properties[0]->schema->not->enum, ['one', 'two']);
     }
 
     public static function provideChoiceConstraintsWithMatchFalseApplyNotEnum(): \Generator
@@ -155,19 +154,19 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideMultipleChoiceConstraintsWithMatchFalseApplyNotEnumToItems')]
     public function testMultipleChoiceConstraintsWithMatchFalseApplyNotEnumToItems(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertSame('array', $schema->properties[0]->type);
-        self::assertInstanceOf(OA\Items::class, $schema->properties[0]->items);
-        self::assertTrue(Generator::isDefault($schema->properties[0]->items->enum));
-        self::assertInstanceOf(OA\Schema::class, $schema->properties[0]->items->not);
-        self::assertEquals($schema->properties[0]->items->not->enum, ['one', 'two']);
+        self::assertSame('array', $schema->properties[0]->schema->type);
+        self::assertInstanceOf(OA\Schema::class, $schema->properties[0]->schema->items);
+        self::assertNull($schema->properties[0]->schema->items->enum);
+        self::assertInstanceOf(OA\Schema::class, $schema->properties[0]->schema->items->not);
+        self::assertEquals($schema->properties[0]->schema->items->not->enum, ['one', 'two']);
     }
 
     public static function provideMultipleChoiceConstraintsWithMatchFalseApplyNotEnumToItems(): \Generator
@@ -181,16 +180,16 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideLengthConstraintDoesNotSetMaxLengthIfMaxIsNotSet')]
     public function testLengthConstraintDoesNotSetMaxLengthIfMaxIsNotSet(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->maxLength);
-        self::assertSame(1, $schema->properties[0]->minLength);
+        self::assertNull($schema->properties[0]->schema->maxLength);
+        self::assertSame(1, $schema->properties[0]->schema->minLength);
     }
 
     public static function provideLengthConstraintDoesNotSetMaxLengthIfMaxIsNotSet(): \Generator
@@ -204,16 +203,16 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideLengthConstraintDoesNotSetMinLengthIfMinIsNotSet')]
     public function testLengthConstraintDoesNotSetMinLengthIfMinIsNotSet(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->minLength);
-        self::assertSame(100, $schema->properties[0]->maxLength);
+        self::assertNull($schema->properties[0]->schema->minLength);
+        self::assertSame(100, $schema->properties[0]->schema->maxLength);
     }
 
     public static function provideLengthConstraintDoesNotSetMinLengthIfMinIsNotSet(): \Generator
@@ -232,34 +231,34 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
         };
         $propertyName = 'property1';
 
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => $propertyName])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, $propertyName);
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, $propertyName), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, $propertyName), $schema->properties[0]->schema);
 
         self::assertSame([$propertyName], $schema->required);
-        self::assertSame(0, $schema->properties[0]->minimum);
-        self::assertTrue($schema->properties[0]->exclusiveMinimum);
-        self::assertSame(5, $schema->properties[0]->maximum);
-        self::assertTrue($schema->properties[0]->exclusiveMaximum);
+        self::assertSame(0, $schema->properties[0]->schema->minimum);
+        self::assertTrue($schema->properties[0]->schema->exclusiveMinimum);
+        self::assertSame(5, $schema->properties[0]->schema->maximum);
+        self::assertTrue($schema->properties[0]->schema->exclusiveMaximum);
     }
 
     #[DataProvider('provideCountConstraintDoesNotSetMinItemsIfMinIsNotSet')]
     public function testCountConstraintDoesNotSetMinItemsIfMinIsNotSet(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->minItems);
-        self::assertSame(10, $schema->properties[0]->maxItems);
+        self::assertNull($schema->properties[0]->schema->minItems);
+        self::assertSame(10, $schema->properties[0]->schema->maxItems);
     }
 
     public static function provideCountConstraintDoesNotSetMinItemsIfMinIsNotSet(): \Generator
@@ -273,16 +272,16 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideCountConstraintDoesNotSetMaxItemsIfMaxIsNotSet')]
     public function testCountConstraintDoesNotSetMaxItemsIfMaxIsNotSet(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->maxItems);
-        self::assertSame(10, $schema->properties[0]->minItems);
+        self::assertNull($schema->properties[0]->schema->maxItems);
+        self::assertSame(10, $schema->properties[0]->schema->minItems);
     }
 
     public static function provideCountConstraintDoesNotSetMaxItemsIfMaxIsNotSet(): \Generator
@@ -296,19 +295,19 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideCountConstraintSetsMinMaxPropertiesForObjectType')]
     public function testCountConstraintSetsMinMaxPropertiesForObjectType(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
-        $schema->properties[0]->type = 'object';
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
+        $schema->properties[0]->schema->type = 'object';
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertSame(1, $schema->properties[0]->minProperties);
-        self::assertSame(10, $schema->properties[0]->maxProperties);
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->minItems);
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->maxItems);
+        self::assertSame(1, $schema->properties[0]->schema->minProperties);
+        self::assertSame(10, $schema->properties[0]->schema->maxProperties);
+        self::assertNull($schema->properties[0]->schema->minItems);
+        self::assertNull($schema->properties[0]->schema->maxItems);
     }
 
     public static function provideCountConstraintSetsMinMaxPropertiesForObjectType(): \Generator
@@ -322,16 +321,16 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideRangeConstraintDoesNotSetMaximumIfMaxIsNotSet')]
     public function testRangeConstraintDoesNotSetMaximumIfMaxIsNotSet(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->maximum);
-        self::assertSame(10, $schema->properties[0]->minimum);
+        self::assertNull($schema->properties[0]->schema->maximum);
+        self::assertSame(10, $schema->properties[0]->schema->minimum);
     }
 
     public static function provideRangeConstraintDoesNotSetMaximumIfMaxIsNotSet(): \Generator
@@ -345,16 +344,16 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideRangeConstraintDoesNotSetMinimumIfMinIsNotSet')]
     public function testRangeConstraintDoesNotSetMinimumIfMinIsNotSet(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->minimum);
-        self::assertSame(10, $schema->properties[0]->maximum);
+        self::assertNull($schema->properties[0]->schema->minimum);
+        self::assertSame(10, $schema->properties[0]->schema->maximum);
     }
 
     public static function provideRangeConstraintDoesNotSetMinimumIfMinIsNotSet(): \Generator
@@ -372,80 +371,74 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideRangeConstraintDoesNotSetMinimumIfMinIsNotSet')]
     public function testReaderWithValidationGroupsEnabledChecksForDefaultGroupWhenNoSerializationGroupsArePassed(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
         $reader = new SymfonyConstraintAnnotationReader(true);
         $reader->setSchema($schema);
 
         // no serialization groups passed here
         $reader->updateProperty(
             new \ReflectionProperty($entity, 'property1'),
-            $schema->properties[0]
+            $schema->properties[0]->schema
         );
 
-        self::assertSame(10, $schema->properties[0]->maximum, 'should have read constraints in the default group');
+        self::assertSame(10, $schema->properties[0]->schema->maximum, 'should have read constraints in the default group');
     }
 
     #[DataProvider('provideConstraintsWithGroups')]
     public function testReaderWithValidationGroupsEnabledDoesNotReadAnnotationsWithoutDefaultGroupIfNoGroupsArePassed(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([
-            $this->createObj(OA\Property::class, ['property' => 'property1']),
-        ]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
         $reader = new SymfonyConstraintAnnotationReader(true);
         $reader->setSchema($schema);
 
         // no serialization groups passed here
         $reader->updateProperty(
             new \ReflectionProperty($entity, 'property1'),
-            $schema->properties[0]
+            $schema->properties[0]->schema
         );
 
         self::assertSame(['property1'], $schema->required, 'should have read constraint in default group');
-        self::assertSame(Generator::UNDEFINED, $schema->properties[0]->minimum, 'should not have read constraint in other group');
+        self::assertNull($schema->properties[0]->schema->minimum, 'should not have read constraint in other group');
     }
 
     #[DataProvider('provideConstraintsWithGroups')]
     public function testReaderWithValidationGroupsEnabledReadsOnlyConstraintsWithGroupsProvided(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([
-            $this->createObj(OA\Property::class, ['property' => 'property1']),
-        ]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
         $reader = new SymfonyConstraintAnnotationReader(true);
         $reader->setSchema($schema);
 
         // no serialization groups passed here
         $reader->updateProperty(
             new \ReflectionProperty($entity, 'property1'),
-            $schema->properties[0],
+            $schema->properties[0]->schema,
             ['other']
         );
 
-        self::assertSame(Generator::UNDEFINED, $schema->required, 'should not have read constraint in default group');
-        self::assertSame(1, $schema->properties[0]->minimum, 'should have read constraint in other group');
+        self::assertNull($schema->required, 'should not have read constraint in default group');
+        self::assertSame(1, $schema->properties[0]->schema->minimum, 'should have read constraint in other group');
     }
 
     #[DataProvider('provideConstraintsWithGroups')]
     public function testReaderWithValidationGroupsEnabledCanReadFromMultipleValidationGroups(object $entity): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([
-            $this->createObj(OA\Property::class, ['property' => 'property1']),
-        ]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
         $reader = new SymfonyConstraintAnnotationReader(true);
         $reader->setSchema($schema);
 
         // no serialization groups passed here
         $reader->updateProperty(
             new \ReflectionProperty($entity, 'property1'),
-            $schema->properties[0],
+            $schema->properties[0]->schema,
             ['other', Constraint::DEFAULT_GROUP]
         );
 
         self::assertSame(['property1'], $schema->required, 'should have read constraint in default group');
-        self::assertSame(1, $schema->properties[0]->minimum, 'should have read constraint in other group');
+        self::assertSame(1, $schema->properties[0]->schema->minimum, 'should have read constraint in other group');
     }
 
     public static function provideConstraintsWithGroups(): \Generator
@@ -465,15 +458,15 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
 
         $entity = new ChoiceConstraintsWithPHP85StaticCallbackEntity();
 
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => 'property1'])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, 'property1');
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
-        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]);
+        $symfonyConstraintAnnotationReader->updateProperty(new \ReflectionProperty($entity, 'property1'), $schema->properties[0]->schema);
 
-        self::assertEquals($schema->properties[0]->enum, ['test1', 'test2']);
+        self::assertEquals($schema->properties[0]->schema->enum, ['test1', 'test2']);
     }
 
     /**
@@ -482,21 +475,21 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
     #[DataProvider('provideChoiceCallbacksOnAbstractClass')]
     public function testChoiceCallbacksOnAbstractClass(string $propertyName, ?array $expectedEnum): void
     {
-        $schema = $this->createObj(OA\Schema::class, []);
-        $schema->merge([$this->createObj(OA\Property::class, ['property' => $propertyName])]);
+        $schema = new OA\Schema();
+        Util::getProperty($schema, $propertyName);
 
         $symfonyConstraintAnnotationReader = new SymfonyConstraintAnnotationReader();
         $symfonyConstraintAnnotationReader->setSchema($schema);
 
         $symfonyConstraintAnnotationReader->updateProperty(
             new \ReflectionProperty(AbstractChoiceCallbackEntity::class, $propertyName),
-            $schema->properties[0]
+            $schema->properties[0]->schema
         );
 
         if (null === $expectedEnum) {
-            self::assertTrue(Generator::isDefault($schema->properties[0]->enum));
+            self::assertNull($schema->properties[0]->schema->enum);
         } else {
-            self::assertSame($expectedEnum, $schema->properties[0]->enum);
+            self::assertSame($expectedEnum, $schema->properties[0]->schema->enum);
         }
     }
 
@@ -505,18 +498,5 @@ class SymfonyConstraintAnnotationReaderTest extends TestCase
         yield 'static method' => ['staticCallback', ['test1', 'test2']];
         yield 'abstract static method' => ['abstractCallback', null];
         yield 'non-static method' => ['nonStaticCallback', null];
-    }
-
-    /**
-     * @template T of OA\AbstractAnnotation
-     *
-     * @param class-string<T>      $className
-     * @param array<string, mixed> $props
-     *
-     * @return T
-     */
-    private function createObj(string $className, array $props = []): object
-    {
-        return new $className($props + ['_context' => new Context()]);
     }
 }

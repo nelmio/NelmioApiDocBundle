@@ -12,8 +12,8 @@
 namespace Nelmio\ApiDocBundle\RouteDescriber;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use Symfony\Component\Routing\Route;
 
 /**
@@ -25,12 +25,12 @@ final class RouteMetadataDescriber implements RouteDescriberInterface
 
     private const ALPHANUM_EXPANDED_REGEX = '/^[-a-zA-Z0-9_]*$/';
 
-    public function describe(OA\OpenApi $api, Route $route, \ReflectionMethod $reflectionMethod): void
+    public function describe(Specification $specification, Route $route, \ReflectionMethod $reflectionMethod): void
     {
-        foreach ($this->getOperations($api, $route) as $operation) {
+        foreach ($this->getOperations($specification, $route) as $operation) {
             $requirements = $route->getRequirements();
             $compiledRoute = $route->compile();
-            $existingParams = $this->getRefParams($api, $operation);
+            $existingParams = $this->getRefParams($specification, $operation);
 
             // Don't include host requirements
             foreach ($compiledRoute->getPathVariables() as $pathVariable) {
@@ -39,10 +39,9 @@ final class RouteMetadataDescriber implements RouteDescriberInterface
                 }
 
                 $paramId = $pathVariable.'/path';
-                /** @var OA\Parameter $parameter */
                 $parameter = $existingParams[$paramId] ?? null;
                 if (null !== $parameter) {
-                    if (!$parameter->required || Generator::UNDEFINED === $parameter->required) {
+                    if (true !== $parameter->required) {
                         throw new \LogicException(\sprintf('Global parameter "%s" is used as part of route "%s" and must be set as "required"', $pathVariable, $route->getPath()));
                     }
 
@@ -52,9 +51,9 @@ final class RouteMetadataDescriber implements RouteDescriberInterface
                 $parameter = Util::getOperationParameter($operation, $pathVariable, 'path');
                 $parameter->required = true;
 
-                $parameter->schema = Util::getChild($parameter, OA\Schema::class);
+                $parameter->schema ??= new OA\Schema();
 
-                if (Generator::UNDEFINED === $parameter->schema->type) {
+                if (null === $parameter->schema->type) {
                     $parameter->schema->type = 'string';
                 }
 
@@ -62,11 +61,11 @@ final class RouteMetadataDescriber implements RouteDescriberInterface
                 if (isset($requirements[$pathVariable])) {
                     $req = $requirements[$pathVariable];
                     $enumValues = $this->getPossibleEnumValues($req);
-                    if ([] !== $enumValues && Generator::UNDEFINED === $parameter->schema->pattern) {
+                    if ([] !== $enumValues && null === $parameter->schema->pattern) {
                         $parameter->schema->enum = $enumValues;
                     }
                     // add the pattern anyway
-                    if (Generator::UNDEFINED === $parameter->schema->pattern) {
+                    if (null === $parameter->schema->pattern) {
                         $parameter->schema->pattern = $requirements[$pathVariable];
                     }
                 }
@@ -79,18 +78,20 @@ final class RouteMetadataDescriber implements RouteDescriberInterface
      *
      * @return OA\Parameter[] existing $ref parameters
      */
-    private function getRefParams(OA\OpenApi $api, OA\Operation $operation): array
+    private function getRefParams(Specification $specification, OA\Operation $operation): array
     {
-        /** @var OA\Parameter[] $globalParams */
-        $globalParams = Generator::UNDEFINED !== $api->components && Generator::UNDEFINED !== $api->components->parameters ? $api->components->parameters : [];
-        $globalParams = array_column($globalParams, null, 'parameter'); // update the indexes of the array with the reference names actually used
+        $globalParams = [];
+        foreach ($specification->parameters as $globalParameter) {
+            // index the parameters with the reference names actually used
+            if (null !== $globalParameter->component) {
+                $globalParams[$globalParameter->component] = $globalParameter;
+            }
+        }
         $existingParams = [];
 
-        $operationParameters = Generator::UNDEFINED !== $operation->parameters ? $operation->parameters : [];
-        /** @var OA\Parameter $parameter */
-        foreach ($operationParameters as $parameter) {
-            $ref = $parameter->ref;
-            if (Generator::UNDEFINED === $ref) {
+        foreach ($operation->parameters ?? [] as $parameter) {
+            $ref = $parameter->getRefValue();
+            if (null === $ref) {
                 // we only concern ourselves with '$ref' parameters, so continue the loop
                 continue;
             }

@@ -11,11 +11,13 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional;
 
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase as BaseWebTestCase;
 use Symfony\Component\HttpKernel\KernelInterface;
 
+/**
+ * The helpers work on the generated document decoded from JSON: objects are \stdClass, fields that
+ * are not set do not exist.
+ */
 class WebTestCase extends BaseWebTestCase
 {
     /**
@@ -26,118 +28,120 @@ class WebTestCase extends BaseWebTestCase
         return new TestKernel();
     }
 
-    protected function getOpenApiDefinition(string $area = 'default'): OA\OpenApi
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getOpenApiDefinition(string $area = 'default'): array
     {
         return static::$kernel->getContainer()->get(\sprintf('nelmio_api_doc.generator.%s', $area))->generate();
     }
 
-    public function hasModel(string $name, string $area = 'default'): bool
+    /**
+     * The generated document, decoded from its JSON representation.
+     */
+    protected function getOpenApiObject(string $area = 'default'): \stdClass
     {
-        $api = $this->getOpenApiDefinition($area);
-        $key = array_search($name, array_column($api->components->schemas, 'schema'), true);
-
-        return false !== $key;
-    }
-
-    protected function getModel(string $name, string $area = 'default'): OA\Schema
-    {
-        $api = $this->getOpenApiDefinition($area);
-        $key = array_search($name, array_column($api->components->schemas, 'schema'), true);
-        static::assertNotFalse($key, \sprintf('Model "%s" does not exist.', $name));
-
-        return $api->components->schemas[$key];
-    }
-
-    protected function getOperation(string $path, string $method, string $area = 'default'): OA\Operation
-    {
-        $path = $this->getPath($path, $area);
-
-        self::assertInstanceOf(
-            OA\Operation::class,
-            $path->{$method},
-            \sprintf('Operation "%s" for path "%s" does not exist', $method, $path->path)
-        );
-
-        return $path->{$method};
+        return self::toObject($this->getOpenApiDefinition($area));
     }
 
     /**
-     * @param int|string $response
+     * @param array<mixed> $data
      */
-    protected function getOperationResponse(OA\Operation $operation, $response): OA\Response
+    protected static function toObject(array $data): \stdClass
+    {
+        return json_decode(json_encode($data, \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR);
+    }
+
+    public function hasModel(string $name, string $area = 'default'): bool
+    {
+        $api = $this->getOpenApiObject($area);
+
+        return isset($api->components->schemas->{$name});
+    }
+
+    protected function getModel(string $name, string $area = 'default'): \stdClass
+    {
+        $api = $this->getOpenApiObject($area);
+        static::assertTrue(isset($api->components->schemas->{$name}), \sprintf('Model "%s" does not exist.', $name));
+
+        return $api->components->schemas->{$name};
+    }
+
+    protected function getOperation(string $path, string $method, string $area = 'default'): \stdClass
+    {
+        $pathItem = $this->getPath($path, $area);
+
+        self::assertTrue(
+            isset($pathItem->{$method}),
+            \sprintf('Operation "%s" for path "%s" does not exist', $method, $path)
+        );
+
+        return $pathItem->{$method};
+    }
+
+    protected function getOperationResponse(\stdClass $operation, int|string $response): \stdClass
     {
         $this->assertHasResponse($response, $operation);
-        $key = array_search($response, array_column($operation->responses, 'response'), true);
 
-        return $operation->responses[$key];
+        return $operation->responses->{$response};
     }
 
-    protected function getProperty(OA\Schema $annotation, string $property): OA\Property
+    protected function getProperty(\stdClass $schema, string $property): \stdClass
     {
-        $this->assertHasProperty($property, $annotation);
-        $key = array_search($property, array_column($annotation->properties, 'property'), true);
+        $this->assertHasProperty($property, $schema);
 
-        return $annotation->properties[$key];
+        return $schema->properties->{$property};
     }
 
-    protected function getParameter(OA\Operation|OA\OpenApi $annotation, string $name, string $in): OA\Parameter
+    protected function getParameter(\stdClass $operation, string $name, string $in): \stdClass
     {
-        $this->assertHasParameter($name, $in, $annotation);
-        $parameters = array_filter($annotation->parameters ?? [], static function (OA\Parameter $parameter) use ($name, $in) {
-            return $parameter->name === $name && $parameter->in === $in;
+        $this->assertHasParameter($name, $in, $operation);
+        $parameters = array_filter($operation->parameters ?? [], static function (\stdClass $parameter) use ($name, $in) {
+            return ($parameter->name ?? null) === $name && ($parameter->in ?? null) === $in;
         });
 
         return array_values($parameters)[0];
     }
 
-    protected function getPath(string $path, string $area = 'default'): OA\PathItem
+    protected function getPath(string $path, string $area = 'default'): \stdClass
     {
-        $api = $this->getOpenApiDefinition($area);
+        $api = $this->getOpenApiObject($area);
         self::assertHasPath($path, $api);
 
-        return $api->paths[array_search($path, array_column($api->paths, 'path'), true)];
+        return $api->paths->{$path};
     }
 
-    public function assertHasPath(string $path, OA\OpenApi $api): void
+    public function assertHasPath(string $path, \stdClass $api): void
     {
-        $paths = array_column(Generator::UNDEFINED !== $api->paths ? $api->paths : [], 'path');
         static::assertContains(
             $path,
-            $paths,
+            array_keys((array) ($api->paths ?? [])),
             \sprintf('Failed asserting that path "%s" does exist.', $path)
         );
     }
 
-    public function assertNotHasPath(string $path, OA\OpenApi $api): void
+    public function assertNotHasPath(string $path, \stdClass $api): void
     {
-        $paths = array_column(Generator::UNDEFINED !== $api->paths ? $api->paths : [], 'path');
         static::assertNotContains(
             $path,
-            $paths,
+            array_keys((array) ($api->paths ?? [])),
             \sprintf('Failed asserting that path "%s" does not exist.', $path)
         );
     }
 
-    /**
-     * @param int|string $responseCode
-     */
-    public function assertHasResponse($responseCode, OA\Operation $operation): void
+    public function assertHasResponse(int|string $responseCode, \stdClass $operation): void
     {
-        $responses = array_column(Generator::UNDEFINED !== $operation->responses ? $operation->responses : [], 'response');
         static::assertContains(
-            $responseCode,
-            $responses,
+            (string) $responseCode,
+            array_map('strval', array_keys((array) ($operation->responses ?? []))),
             \sprintf('Failed asserting that response "%s" does exist.', $responseCode)
         );
     }
 
-    /**
-     * @param OA\Operation|OA\OpenApi $annotation
-     */
-    public function assertHasParameter(string $name, string $in, OA\AbstractAnnotation $annotation): void
+    public function assertHasParameter(string $name, string $in, \stdClass $operation): void
     {
-        $parameters = array_filter(Generator::UNDEFINED !== $annotation->parameters ? $annotation->parameters : [], static function (OA\Parameter $parameter) use ($name, $in) {
-            return $parameter->name === $name && $parameter->in === $in;
+        $parameters = array_filter($operation->parameters ?? [], static function (\stdClass $parameter) use ($name, $in) {
+            return ($parameter->name ?? null) === $name && ($parameter->in ?? null) === $in;
         });
 
         static::assertNotEmpty(
@@ -146,41 +150,32 @@ class WebTestCase extends BaseWebTestCase
         );
     }
 
-    /**
-     * @param OA\Operation|OA\OpenApi $annotation
-     */
-    public function assertNotHasParameter(string $name, string $in, OA\AbstractAnnotation $annotation): void
+    public function assertNotHasParameter(string $name, string $in, \stdClass $operation): void
     {
-        $parameters = array_column(Generator::UNDEFINED !== $annotation->parameters ? $annotation->parameters : [], 'name', 'in');
-        static::assertNotContains(
-            $name,
-            $parameters[$in] ?? [],
+        $parameters = array_filter($operation->parameters ?? [], static function (\stdClass $parameter) use ($name, $in) {
+            return ($parameter->name ?? null) === $name && ($parameter->in ?? null) === $in;
+        });
+
+        static::assertEmpty(
+            $parameters,
             \sprintf('Failed asserting that parameter "%s" in "%s" does not exist.', $name, $in)
         );
     }
 
-    /**
-     * @param OA\Schema|OA\Property|OA\Items $annotation
-     */
-    public function assertHasProperty(string $property, OA\AbstractAnnotation $annotation): void
+    public function assertHasProperty(string $property, \stdClass $schema): void
     {
-        $properties = array_column(Generator::UNDEFINED !== $annotation->properties ? $annotation->properties : [], 'property');
         static::assertContains(
             $property,
-            $properties,
+            array_keys((array) ($schema->properties ?? [])),
             \sprintf('Failed asserting that property "%s" does exist.', $property)
         );
     }
 
-    /**
-     * @param OA\Schema|OA\Property|OA\Items $annotation
-     */
-    public function assertNotHasProperty(string $property, OA\AbstractAnnotation $annotation): void
+    public function assertNotHasProperty(string $property, \stdClass $schema): void
     {
-        $properties = array_column(Generator::UNDEFINED !== $annotation->properties ? $annotation->properties : [], 'property');
         static::assertNotContains(
             $property,
-            $properties,
+            array_keys((array) ($schema->properties ?? [])),
             \sprintf('Failed asserting that property "%s" does not exist.', $property)
         );
     }

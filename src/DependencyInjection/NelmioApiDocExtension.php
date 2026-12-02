@@ -15,6 +15,8 @@ use FOS\RestBundle\Controller\Annotations\ParamInterface;
 use JMS\Serializer\ContextFactory\SerializationContextFactoryInterface;
 use JMS\Serializer\Visitor\SerializationVisitorInterface;
 use Nelmio\ApiDocBundle\ApiDocGenerator;
+use Nelmio\ApiDocBundle\Augmenter\MapQueryStringAugmenter;
+use Nelmio\ApiDocBundle\Augmenter\MapRequestPayloadAugmenter;
 use Nelmio\ApiDocBundle\Describer\ExternalDocDescriber;
 use Nelmio\ApiDocBundle\Describer\OpenApiPhpDescriber;
 use Nelmio\ApiDocBundle\Describer\OperationIdGeneration;
@@ -23,9 +25,7 @@ use Nelmio\ApiDocBundle\Describer\SecurityDescriber;
 use Nelmio\ApiDocBundle\ModelDescriber\BazingaHateoasModelDescriber;
 use Nelmio\ApiDocBundle\ModelDescriber\JMSModelDescriber;
 use Nelmio\ApiDocBundle\ModelDescriber\ModelDescriberInterface;
-use Nelmio\ApiDocBundle\OpenApiGenerator;
-use Nelmio\ApiDocBundle\Processor\MapQueryStringProcessor;
-use Nelmio\ApiDocBundle\Processor\MapRequestPayloadProcessor;
+use Nelmio\ApiDocBundle\OpenApiBuilder;
 use Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber;
 use Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber\RouteArgumentDescriberInterface;
 use Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber\SymfonyMapQueryParameterDescriber;
@@ -37,6 +37,7 @@ use Nelmio\ApiDocBundle\TypeDescriber\TypeDescriberInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
@@ -76,9 +77,11 @@ final class NelmioApiDocExtension extends Extension implements PrependExtensionI
         $container->setParameter('nelmio_api_doc.media_types', $config['media_types']);
         $container->setParameter('nelmio_api_doc.use_validation_groups', $config['use_validation_groups']);
 
-        // Register the OpenAPI Generator as a service.
-        $container->register('nelmio_api_doc.open_api.generator', OpenApiGenerator::class)
-            ->setPublic(false);
+        // Register the OpenAPI builder (swagger-php spec pipeline) as a service.
+        $container->register('nelmio_api_doc.open_api.builder', OpenApiBuilder::class)
+            ->setPublic(false)
+            ->setArguments([new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE)])
+            ->addTag('monolog.logger', ['channel' => 'nelmio_api_doc']);
 
         $cachePool = $config['cache']['pool'] ?? null;
         $cacheItemId = $config['cache']['item_id'] ?? 'openapi_doc';
@@ -100,7 +103,7 @@ final class NelmioApiDocExtension extends Extension implements PrependExtensionI
                     new TaggedIteratorArgument('nelmio_api_doc.model_describer'),
                     null !== $areaCachePool ? new Reference($areaCachePool) : null,
                     $areaCacheItemId,
-                    new Reference('nelmio_api_doc.open_api.generator'),
+                    new Reference('nelmio_api_doc.open_api.builder'),
                 ]);
 
             $container->register(\sprintf('nelmio_api_doc.describers.route.%s', $area), RouteDescriber::class)
@@ -219,17 +222,17 @@ final class NelmioApiDocExtension extends Extension implements PrependExtensionI
             ->setPublic(false)
             ->addTag('nelmio_api_doc.route_argument_describer', ['priority' => 0]);
 
-        $container->register('nelmio_api_doc.swagger.processor.map_query_string', MapQueryStringProcessor::class)
+        $container->register('nelmio_api_doc.augmenter.map_query_string', MapQueryStringAugmenter::class)
             ->setPublic(false)
-            ->addTag('nelmio_api_doc.swagger.processor', ['priority' => 0]);
+            ->addTag('nelmio_api_doc.augmenter', ['priority' => 0]);
 
         $container->register('nelmio_api_doc.route_argument_describer.map_request_payload', SymfonyMapRequestPayloadDescriber::class)
             ->setPublic(false)
             ->addTag('nelmio_api_doc.route_argument_describer', ['priority' => 0]);
 
-        $container->register('nelmio_api_doc.swagger.processor.map_request_payload', MapRequestPayloadProcessor::class)
+        $container->register('nelmio_api_doc.augmenter.map_request_payload', MapRequestPayloadAugmenter::class)
             ->setPublic(false)
-            ->addTag('nelmio_api_doc.swagger.processor', ['priority' => 0]);
+            ->addTag('nelmio_api_doc.augmenter', ['priority' => 0]);
 
         if (class_exists(MapQueryParameter::class)) {
             $container->register('nelmio_api_doc.route_argument_describer.map_query_parameter', SymfonyMapQueryParameterDescriber::class)

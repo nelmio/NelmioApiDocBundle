@@ -13,8 +13,7 @@ namespace Nelmio\ApiDocBundle\Tests\RouteDescriber;
 
 use FOS\RestBundle\Controller\Annotations\QueryParam;
 use Nelmio\ApiDocBundle\RouteDescriber\FosRestDescriber;
-use OpenApi\Annotations\OpenApi;
-use OpenApi\Generator;
+use OpenApi\Specification;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Routing\Route;
@@ -34,7 +33,7 @@ class FosRestDescriberTest extends TestCase
         $reflectionMethod = new \ReflectionMethod($class, 'getAction');
 
         $fosRestDescriber = new FosRestDescriber([]);
-        $api = new OpenApi([]);
+        $api = new Specification();
 
         $fosRestDescriber->describe(
             $api,
@@ -42,7 +41,7 @@ class FosRestDescriberTest extends TestCase
             $reflectionMethod,
         );
 
-        self::assertSame(['foo', 'bar'], $api->paths[0]->get->parameters[0]->schema->enum);
+        self::assertSame(['foo', 'bar'], $api->operations[0]->parameters[0]->schema->enum);
     }
 
     public function testQueryParamWithChoiceConstraintCallbackIsAddedAsEnum(): void
@@ -64,7 +63,7 @@ class FosRestDescriberTest extends TestCase
         $reflectionMethod = new \ReflectionMethod($class, 'getAction');
 
         $fosRestDescriber = new FosRestDescriber([]);
-        $api = new OpenApi([]);
+        $api = new Specification();
 
         $fosRestDescriber->describe(
             $api,
@@ -72,7 +71,7 @@ class FosRestDescriberTest extends TestCase
             $reflectionMethod,
         );
 
-        self::assertSame(['foo', 'bar'], $api->paths[0]->get->parameters[0]->schema->enum);
+        self::assertSame(['foo', 'bar'], $api->operations[0]->parameters[0]->schema->enum);
     }
 
     public function testQueryParamWithChoiceConstraintAsArray(): void
@@ -87,7 +86,7 @@ class FosRestDescriberTest extends TestCase
         $reflectionMethod = new \ReflectionMethod($class, 'getAction');
 
         $fosRestDescriber = new FosRestDescriber([]);
-        $api = new OpenApi([]);
+        $api = new Specification();
 
         $fosRestDescriber->describe(
             $api,
@@ -95,8 +94,8 @@ class FosRestDescriberTest extends TestCase
             $reflectionMethod,
         );
 
-        self::assertEquals('array', $api->paths[0]->get->parameters[0]->schema->type);
-        self::assertSame(['foo', 'bar'], $api->paths[0]->get->parameters[0]->schema->items->enum);
+        self::assertEquals('array', $api->operations[0]->parameters[0]->schema->type);
+        self::assertSame(['foo', 'bar'], $api->operations[0]->parameters[0]->schema->items->enum);
     }
 
     public function testQueryParamWithInvalidCallback(): void
@@ -110,7 +109,7 @@ class FosRestDescriberTest extends TestCase
         $reflectionMethod = new \ReflectionMethod($class, 'getAction');
 
         $fosRestDescriber = new FosRestDescriber([]);
-        $api = new OpenApi([]);
+        $api = new Specification();
 
         $fosRestDescriber->describe(
             $api,
@@ -118,6 +117,6 @@ class FosRestDescriberTest extends TestCase
             $reflectionMethod,
         );
 
-        self::assertSame(Generator::UNDEFINED, $api->paths[0]->get->parameters[0]->schema->enum);
+        self::assertNull($api->operations[0]->parameters[0]->schema->enum);
     }
 }

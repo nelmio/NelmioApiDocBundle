@@ -14,9 +14,8 @@ namespace Nelmio\ApiDocBundle\Tests\ModelDescriber;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
 use Nelmio\ApiDocBundle\ModelDescriber\ApplyOpenApiDiscriminatorTrait;
-use OpenApi\Annotations as OA;
-use OpenApi\Context;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\TypeInfo\Type;
@@ -62,7 +61,7 @@ class ApplyOpenApiDiscriminatorTraitTest extends TestCase
             'two' => 'SecondType',
         ]);
 
-        self::assertNotSame(Generator::UNDEFINED, $this->schema->oneOf);
+        self::assertNotNull($this->schema->oneOf);
         self::assertCount(2, $this->schema->oneOf);
         self::assertSame(
             $this->modelRegistry->register($this->createModel('FirstType')),
@@ -76,9 +75,9 @@ class ApplyOpenApiDiscriminatorTraitTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->schema = new OA\Schema(['_context' => new Context()]);
+        $this->schema = new OA\Schema();
         $this->model = $this->createModel(__CLASS__);
-        $this->modelRegistry = new ModelRegistry([], new OA\OpenApi(['_context' => new Context()]));
+        $this->modelRegistry = new ModelRegistry([], new Specification());
     }
 
     private function createModel(string $className): Model

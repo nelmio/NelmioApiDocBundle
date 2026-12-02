@@ -14,8 +14,7 @@ namespace Nelmio\ApiDocBundle\PropertyDescriber;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
 use Nelmio\ApiDocBundle\Model\Model;
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 
 final class ObjectPropertyDescriber implements PropertyDescriberInterface, ModelRegistryAwareInterface
@@ -44,9 +43,7 @@ final class ObjectPropertyDescriber implements PropertyDescriberInterface, Model
         }
 
         if ($types[0]->isNullable()) {
-            $weakContext = Util::createWeakContext($property->_context);
-            $schemas = [new OA\Schema(['ref' => $this->modelRegistry->register(new Model($type, serializationContext: $context)), '_context' => $weakContext])];
-            $property->oneOf = $schemas;
+            $property->oneOf = [new OA\Schema(ref: $this->modelRegistry->register(new Model($type, serializationContext: $context)))];
 
             return;
         }

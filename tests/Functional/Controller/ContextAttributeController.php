@@ -15,12 +15,12 @@ use Nelmio\ApiDocBundle\Attribute\Model;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\EntityWithClassLevelContext;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\EntityWithContext;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\EntityWithGroupScopedContext;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Symfony\Component\Routing\Attribute\Route;
 
 class ContextAttributeController
 {
-    #[OA\Response(
+    #[OAS\Response(
         response: '200',
         description: 'Success',
         content: new Model(type: EntityWithContext::class),
@@ -30,7 +30,7 @@ class ContextAttributeController
     {
     }
 
-    #[OA\Response(
+    #[OAS\Response(
         response: '200',
         description: 'Success',
         content: new Model(type: EntityWithClassLevelContext::class),
@@ -40,7 +40,7 @@ class ContextAttributeController
     {
     }
 
-    #[OA\Response(
+    #[OAS\Response(
         response: '200',
         description: 'Success',
         content: new Model(type: EntityWithGroupScopedContext::class, groups: ['plain']),
@@ -50,7 +50,7 @@ class ContextAttributeController
     {
     }
 
-    #[OA\Response(
+    #[OAS\Response(
         response: '200',
         description: 'Success',
         content: new Model(type: EntityWithGroupScopedContext::class, groups: ['forced']),
@@ -60,7 +60,7 @@ class ContextAttributeController
     {
     }
 
-    #[OA\Response(
+    #[OAS\Response(
         response: '200',
         description: 'Success',
         content: new Model(type: EntityWithGroupScopedContext::class, groups: ['plain', 'type' => ['forced']]),

@@ -11,8 +11,6 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional;
 
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -41,27 +39,27 @@ class FOSRestTest extends WebTestCase
         $operation = $this->getOperation($route, 'post');
 
         self::assertHasParameter('foo', 'query', $operation);
-        self::assertInstanceOf(OA\RequestBody::class, $operation->requestBody);
+        self::assertObjectHasProperty('requestBody', $operation);
 
-        $bodySchema = $operation->requestBody->content['application/json']->schema;
+        $bodySchema = $operation->requestBody->content->{'application/json'}->schema;
 
         self::assertHasProperty('bar', $bodySchema);
         self::assertHasProperty('baz', $bodySchema);
 
         $fooParameter = $this->getParameter($operation, 'foo', 'query');
-        self::assertInstanceOf(OA\Schema::class, $fooParameter->schema);
+        self::assertObjectHasProperty('schema', $fooParameter);
         self::assertEquals('\d+', $fooParameter->schema->pattern);
-        self::assertEquals(Generator::UNDEFINED, $fooParameter->schema->format);
+        self::assertObjectNotHasProperty('format', $fooParameter->schema);
 
         $mappedParameter = $this->getParameter($operation, 'mapped[]', 'query');
         self::assertTrue($mappedParameter->explode);
 
         $barProperty = $this->getProperty($bodySchema, 'bar');
         self::assertEquals('\d+', $barProperty->pattern);
-        self::assertEquals(Generator::UNDEFINED, $barProperty->format);
+        self::assertObjectNotHasProperty('format', $barProperty);
 
         $bazProperty = $this->getProperty($bodySchema, 'baz');
-        self::assertEquals(Generator::UNDEFINED, $bazProperty->pattern);
+        self::assertObjectNotHasProperty('pattern', $bazProperty);
         self::assertEquals('IsTrue', $bazProperty->format);
 
         $dateTimeProperty = $this->getProperty($bodySchema, 'datetime');
@@ -71,7 +69,7 @@ class FOSRestTest extends WebTestCase
         self::assertEquals('date-time', $dateTimeAltProperty->format);
 
         $dateTimeNoFormatProperty = $this->getProperty($bodySchema, 'datetimeNoFormat');
-        self::assertEquals(Generator::UNDEFINED, $dateTimeNoFormatProperty->format);
+        self::assertObjectNotHasProperty('format', $dateTimeNoFormatProperty);
 
         $dateProperty = $this->getProperty($bodySchema, 'date');
         self::assertEquals('date', $dateProperty->format);

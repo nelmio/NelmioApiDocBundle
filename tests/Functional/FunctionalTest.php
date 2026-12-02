@@ -11,15 +11,21 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional;
 
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OAAnnotations;
-use OpenApi\Attributes as OAAttributes;
-use OpenApi\Generator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 
 class FunctionalTest extends WebTestCase
 {
+    /**
+     * @param \stdClass|array<mixed> $value
+     *
+     * @return array<mixed>
+     */
+    private static function toArray(\stdClass|array $value): array
+    {
+        return json_decode(json_encode($value, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -29,14 +35,14 @@ class FunctionalTest extends WebTestCase
 
     public function testConfiguredDocumentation(): void
     {
-        self::assertEquals('My Default App', $this->getOpenApiDefinition()->info->title);
-        self::assertEquals(['buildHash' => 'ab1234567890'], $this->getOpenApiDefinition()->info->x);
-        self::assertEquals('My Test App', $this->getOpenApiDefinition('test')->info->title);
+        self::assertEquals('My Default App', $this->getOpenApiObject()->info->title);
+        self::assertEquals('ab1234567890', $this->getOpenApiObject()->info->{'x-buildHash'});
+        self::assertEquals('My Test App', $this->getOpenApiObject('test')->info->title);
     }
 
     public function testUndocumentedAction(): void
     {
-        $api = $this->getOpenApiDefinition();
+        $api = $this->getOpenApiObject();
 
         $this->assertNotHasPath('/undocumented', $api);
         $this->assertNotHasPath('/api/admin', $api);
@@ -49,14 +55,14 @@ class FunctionalTest extends WebTestCase
 
         $this->assertHasResponse('200', $operation);
         $response = $this->getOperationResponse($operation, '200');
-        self::assertEquals('#/components/schemas/Article', $response->content['application/json']->schema->ref);
+        self::assertEquals('#/components/schemas/Article', $response->content->{'application/json'}->schema->{'$ref'});
 
         // Ensure that groups are supported
         $articleModel = $this->getModel('Article');
-        self::assertCount(1, $articleModel->properties);
+        self::assertCount(1, (array) $articleModel->properties);
         $this->assertHasProperty('author', $articleModel);
-        self::assertSame('#/components/schemas/User', Util::getProperty($articleModel, 'author')->ref);
-        $this->assertNotHasProperty('author', Util::getProperty($articleModel, 'author'));
+        self::assertSame('#/components/schemas/User', $this->getProperty($articleModel, 'author')->{'$ref'});
+        $this->assertNotHasProperty('author', $this->getProperty($articleModel, 'author'));
     }
 
     public static function provideArticleRoute(): \Generator
@@ -68,7 +74,7 @@ class FunctionalTest extends WebTestCase
 
     public function testFilteredAction(): void
     {
-        $openApi = $this->getOpenApiDefinition();
+        $openApi = $this->getOpenApiObject();
 
         $this->assertNotHasPath('/filtered', $openApi);
     }
@@ -96,7 +102,7 @@ class FunctionalTest extends WebTestCase
     public function testAnnotationWithManualPath(): void
     {
         $path = $this->getPath('/api/swagger2');
-        self::assertSame(Generator::UNDEFINED, $path->post);
+        self::assertObjectNotHasProperty('post', $path);
 
         $operation = $this->getOperation('/api/swagger', 'get');
         $this->assertNotHasParameter('Accept-Version', 'header', $operation);
@@ -115,13 +121,13 @@ class FunctionalTest extends WebTestCase
         $this->assertHasResponse('201', $operation);
         $response = $this->getOperationResponse($operation, '201');
         self::assertEquals('Operation automatically detected', $response->description);
-        self::assertEquals('#/components/schemas/User2', $response->content['application/json']->schema->ref);
+        self::assertEquals('#/components/schemas/User2', $response->content->{'application/json'}->schema->{'$ref'});
 
-        self::assertInstanceOf(OAAnnotations\RequestBody::class, $operation->requestBody);
+        self::assertObjectHasProperty('requestBody', $operation);
         $requestBody = $operation->requestBody;
         self::assertEquals('This is a request body', $requestBody->description);
-        self::assertEquals('array', $requestBody->content['application/json']->schema->type);
-        self::assertEquals('#/components/schemas/User', $requestBody->content['application/json']->schema->items->ref);
+        self::assertEquals('array', $requestBody->content->{'application/json'}->schema->type);
+        self::assertEquals('#/components/schemas/User', $requestBody->content->{'application/json'}->schema->items->{'$ref'});
     }
 
     public static function implicitSwaggerActionMethodsProvider(): \Generator
@@ -135,18 +141,18 @@ class FunctionalTest extends WebTestCase
     {
         $operation = $this->getOperation('/api/test/{user}', 'get');
 
-        self::assertEquals(Generator::UNDEFINED, $operation->security);
-        self::assertEquals(Generator::UNDEFINED, $operation->summary);
-        self::assertEquals(Generator::UNDEFINED, $operation->description);
-        self::assertEquals(Generator::UNDEFINED, $operation->deprecated);
+        self::assertObjectNotHasProperty('security', $operation);
+        self::assertObjectNotHasProperty('summary', $operation);
+        self::assertObjectNotHasProperty('description', $operation);
+        self::assertObjectNotHasProperty('deprecated', $operation);
         $this->assertHasResponse(200, $operation);
 
         $this->assertHasParameter('user', 'path', $operation);
-        $parameter = Util::getOperationParameter($operation, 'user', 'path');
+        $parameter = $this->getParameter($operation, 'user', 'path');
         self::assertTrue($parameter->required);
         self::assertEquals('string', $parameter->schema->type);
         self::assertEquals('/foo/', $parameter->schema->pattern);
-        self::assertEquals(Generator::UNDEFINED, $parameter->schema->format);
+        self::assertObjectNotHasProperty('format', $parameter->schema);
     }
 
     public function testDeprecatedAction(): void
@@ -240,7 +246,6 @@ class FunctionalTest extends WebTestCase
                         'format' => 'date-time',
                     ],
                 ],
-                'schema' => 'User2',
                 'required' => [
                     'email',
                     'location',
@@ -252,7 +257,7 @@ class FunctionalTest extends WebTestCase
                     'dummy',
                 ],
             ],
-            LegacyNullable::upgrade(json_decode($this->getModel('User2')->toJson(), true))
+            LegacyNullable::upgrade(self::toArray($this->getModel('User2')))
         );
     }
 
@@ -305,8 +310,7 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['dummy', 'dummies', 'entity', 'entities', 'document', 'documents', 'extended_builtin'],
-            'schema' => 'UserType',
-        ], json_decode($this->getModel('UserType')->toJson(), true));
+        ], self::toArray($this->getModel('UserType')));
 
         self::assertEquals([
             'type' => 'object',
@@ -351,8 +355,7 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['foo', 'foz', 'password'],
-            'schema' => 'DummyType',
-        ], json_decode($this->getModel('DummyType')->toJson(), true));
+        ], self::toArray($this->getModel('DummyType')));
 
         self::assertEquals([
             'type' => 'object',
@@ -362,8 +365,7 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['quz'],
-            'schema' => 'FormWithModel',
-        ], json_decode($this->getModel('FormWithModel')->toJson(), true));
+        ], self::toArray($this->getModel('FormWithModel')));
     }
 
     public function testFormSupportWithRenamedModel(): void
@@ -376,8 +378,7 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['quz'],
-            'schema' => 'FormWithModel',
-        ], json_decode($this->getModel('FormWithModel')->toJson(), true));
+        ], self::toArray($this->getModel('FormWithModel')));
 
         self::assertEquals([
             'type' => 'object',
@@ -387,8 +388,7 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['quz'],
-            'schema' => 'RenamedFormWithModel',
-        ], json_decode($this->getModel('RenamedFormWithModel')->toJson(), true));
+        ], self::toArray($this->getModel('RenamedFormWithModel')));
     }
 
     #[DataProvider('provideSecurityRoute')]
@@ -401,7 +401,7 @@ class FunctionalTest extends WebTestCase
             ['basic' => []],
             ['oauth2' => ['scope_1']],
         ];
-        self::assertEquals($expected, $operation->security);
+        self::assertEquals($expected, self::toArray($operation->security));
     }
 
     public static function provideSecurityRoute(): \Generator
@@ -415,7 +415,7 @@ class FunctionalTest extends WebTestCase
     public function testSecurityOverrideAction(string $route): void
     {
         $operation = $this->getOperation($route, 'get');
-        self::assertEquals([], $operation->security);
+        self::assertSame([], self::toArray($operation->security));
     }
 
     public static function provideSecurityOverrideRoute(): \Generator
@@ -429,7 +429,7 @@ class FunctionalTest extends WebTestCase
     {
         $operation = $this->getOperation('/api/inline_path_parameters', 'get');
         self::assertCount(1, $operation->parameters);
-        self::assertInstanceOf(OAAttributes\PathParameter::class, $operation->parameters[0]);
+        self::assertSame('path', $operation->parameters[0]->in);
         self::assertSame($operation->parameters[0]->name, 'product_id');
         self::assertSame($operation->parameters[0]->schema->type, 'string');
     }
@@ -441,7 +441,7 @@ class FunctionalTest extends WebTestCase
         $expected = [
             ['basic' => []],
         ];
-        self::assertEquals($expected, $operation->security);
+        self::assertEquals($expected, self::toArray($operation->security));
     }
 
     public function testSymfonyConstraintDocumentation(): void
@@ -582,17 +582,16 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'type' => 'object',
-            'schema' => $modelName,
         ];
 
-        self::assertEquals($expected, json_decode($this->getModel($modelName)->toJson(), true));
+        self::assertEquals($expected, self::toArray($this->getModel($modelName)));
     }
 
     public function testConfigReference(): void
     {
         $operation = $this->getOperation('/api/configReference', 'get');
-        self::assertEquals('#/components/schemas/Test', $this->getOperationResponse($operation, '200')->ref);
-        self::assertEquals('#/components/responses/201', $this->getOperationResponse($operation, '201')->ref);
+        self::assertEquals('#/components/schemas/Test', $this->getOperationResponse($operation, '200')->{'$ref'});
+        self::assertEquals('#/components/responses/201', $this->getOperationResponse($operation, '201')->{'$ref'});
     }
 
     public function testOperationsWithOtherAnnotationsAction(): void
@@ -608,7 +607,7 @@ class FunctionalTest extends WebTestCase
 
     public function testNoDuplicatedParameters(): void
     {
-        $this->assertHasPath('/api/article/{id}', $this->getOpenApiDefinition());
+        $this->assertHasPath('/api/article/{id}', $this->getOpenApiObject());
         $this->assertNotHasParameter('id', 'path', $this->getOperation('/api/article/{id}', 'get'));
     }
 
@@ -616,7 +615,7 @@ class FunctionalTest extends WebTestCase
     {
         $model = $this->getModel('SerializedNameEntity');
 
-        self::assertCount(2, $model->properties);
+        self::assertCount(2, (array) $model->properties);
 
         $this->assertNotHasProperty('foo', $model);
         $this->assertHasProperty('notfoo', $model);
@@ -628,7 +627,6 @@ class FunctionalTest extends WebTestCase
     public function testCompoundEntityAction(): void
     {
         self::assertEquals([
-            'schema' => 'CompoundEntity',
             'type' => 'object',
             'required' => ['complex', 'arrayOfArrayComplex'],
             'properties' => [
@@ -702,10 +700,9 @@ class FunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-        ], LegacyNullable::upgrade(json_decode($this->getModel('CompoundEntity')->toJson(), true)));
+        ], LegacyNullable::upgrade(self::toArray($this->getModel('CompoundEntity'))));
 
         self::assertEquals([
-            'schema' => 'CompoundEntityNested',
             'type' => 'object',
             'required' => ['complex'],
             'properties' => [
@@ -760,7 +757,7 @@ class FunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-        ], LegacyNullable::upgrade(json_decode($this->getModel('CompoundEntityNested')->toJson(), true)));
+        ], LegacyNullable::upgrade(self::toArray($this->getModel('CompoundEntityNested'))));
     }
 
     public function testInvokableController(): void
@@ -801,7 +798,7 @@ class FunctionalTest extends WebTestCase
     {
         // Ensure that groups are supported
         $model = $this->getModel('PrivateProtectedExposure');
-        self::assertCount(1, $model->properties);
+        self::assertCount(1, (array) $model->properties);
         $this->assertHasProperty('publicField', $model);
         $this->assertNotHasProperty('privateField', $model);
         $this->assertNotHasProperty('protectedField', $model);
@@ -812,12 +809,12 @@ class FunctionalTest extends WebTestCase
     {
         $model = $this->getModel('SymfonyDiscriminator');
 
-        self::assertInstanceOf(OAAnnotations\Discriminator::class, $model->discriminator);
+        self::assertObjectHasProperty('discriminator', $model);
         self::assertSame('type', $model->discriminator->propertyName);
-        self::assertCount(2, $model->discriminator->mapping);
-        self::assertArrayHasKey('one', $model->discriminator->mapping);
-        self::assertArrayHasKey('two', $model->discriminator->mapping);
-        self::assertNotSame(Generator::UNDEFINED, $model->oneOf);
+        self::assertCount(2, (array) $model->discriminator->mapping);
+        self::assertObjectHasProperty('one', $model->discriminator->mapping);
+        self::assertObjectHasProperty('two', $model->discriminator->mapping);
+        self::assertObjectHasProperty('oneOf', $model);
         self::assertCount(2, $model->oneOf);
     }
 
@@ -825,12 +822,12 @@ class FunctionalTest extends WebTestCase
     {
         $model = $this->getModel('SymfonyDiscriminatorFileMapping');
 
-        self::assertInstanceOf(OAAnnotations\Discriminator::class, $model->discriminator);
+        self::assertObjectHasProperty('discriminator', $model);
         self::assertSame('type', $model->discriminator->propertyName);
-        self::assertCount(2, $model->discriminator->mapping);
-        self::assertArrayHasKey('one', $model->discriminator->mapping);
-        self::assertArrayHasKey('two', $model->discriminator->mapping);
-        self::assertNotSame(Generator::UNDEFINED, $model->oneOf);
+        self::assertCount(2, (array) $model->discriminator->mapping);
+        self::assertObjectHasProperty('one', $model->discriminator->mapping);
+        self::assertObjectHasProperty('two', $model->discriminator->mapping);
+        self::assertObjectHasProperty('oneOf', $model);
         self::assertCount(2, $model->oneOf);
     }
 
@@ -887,8 +884,7 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['id', 'type', 'intBackedType', 'notBackedType'],
-            'schema' => 'Article81',
-        ], LegacyNullable::upgrade(json_decode($this->getModel('Article81')->toJson(), true)));
+        ], LegacyNullable::upgrade(self::toArray($this->getModel('Article81'))));
     }
 
     public function testEntitiesWithOverriddenSchemaTypeDoNotReadOtherProperties(): void
@@ -897,13 +893,12 @@ class FunctionalTest extends WebTestCase
 
         self::assertSame('array', $model->type);
         self::assertSame('string', $model->items->type);
-        self::assertSame(Generator::UNDEFINED, $model->properties);
+        self::assertObjectNotHasProperty('properties', $model);
     }
 
     public function testEntityWithUuid(): void
     {
         self::assertEquals([
-            'schema' => 'EntityWithUuid',
             'type' => 'object',
             'required' => ['id', 'name'],
             'properties' => [
@@ -915,13 +910,12 @@ class FunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-        ], json_decode($this->getModel('EntityWithUuid')->toJson(), true));
+        ], self::toArray($this->getModel('EntityWithUuid')));
     }
 
     public function testEntityWithUlid(): void
     {
         self::assertEquals([
-            'schema' => 'EntityWithUlid',
             'type' => 'object',
             'required' => ['id', 'name'],
             'properties' => [
@@ -933,13 +927,12 @@ class FunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-        ], json_decode($this->getModel('EntityWithUlid')->toJson(), true));
+        ], self::toArray($this->getModel('EntityWithUlid')));
     }
 
     public function testEntityWithTranslatable(): void
     {
         self::assertEquals([
-            'schema' => 'EntityWithTranslatable',
             'type' => 'object',
             'required' => ['translatable', 'translatableMessage'],
             'properties' => [
@@ -950,13 +943,12 @@ class FunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-        ], json_decode($this->getModel('EntityWithTranslatable')->toJson(), true));
+        ], self::toArray($this->getModel('EntityWithTranslatable')));
     }
 
     public function testEntityWithIgnoredProperty(): void
     {
         self::assertEquals([
-            'schema' => 'EntityWithIgnoredProperty',
             'type' => 'object',
             'required' => ['regularProperty'],
             'properties' => [
@@ -964,16 +956,16 @@ class FunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-        ], json_decode($this->getModel('EntityWithIgnoredProperty')->toJson(), true));
+        ], self::toArray($this->getModel('EntityWithIgnoredProperty')));
     }
 
     public function testEntitiesWithRefInSchemaDoNoReadOtherProperties(): void
     {
         $model = $this->getModel('EntityWithRef');
 
-        self::assertSame(Generator::UNDEFINED, $model->type);
-        self::assertSame('#/components/schemas/Test', $model->ref);
-        self::assertSame(Generator::UNDEFINED, $model->properties);
+        self::assertObjectNotHasProperty('type', $model);
+        self::assertSame('#/components/schemas/Test', $model->{'$ref'});
+        self::assertObjectNotHasProperty('properties', $model);
     }
 
     public function testEntitiesWithObjectTypeStillReadProperties(): void
@@ -981,8 +973,8 @@ class FunctionalTest extends WebTestCase
         $model = $this->getModel('EntityWithObjectType');
 
         self::assertSame('object', $model->type);
-        self::assertCount(1, $model->properties);
-        $property = Util::getProperty($model, 'notIgnored');
+        self::assertCount(1, (array) $model->properties);
+        $property = $this->getProperty($model, 'notIgnored');
         self::assertSame('string', $property->type);
     }
 
@@ -991,16 +983,16 @@ class FunctionalTest extends WebTestCase
         $model = $this->getModel('FormWithAlternateSchemaType');
 
         self::assertSame('string', $model->type);
-        self::assertSame(Generator::UNDEFINED, $model->properties);
+        self::assertObjectNotHasProperty('properties', $model);
     }
 
     public function testFormWithRefInSchemaDoNoReadOtherProperties(): void
     {
         $model = $this->getModel('FormWithRefType');
 
-        self::assertSame(Generator::UNDEFINED, $model->type);
-        self::assertSame('#/components/schemas/Test', $model->ref);
-        self::assertSame(Generator::UNDEFINED, $model->properties);
+        self::assertObjectNotHasProperty('type', $model);
+        self::assertSame('#/components/schemas/Test', $model->{'$ref'});
+        self::assertObjectNotHasProperty('properties', $model);
     }
 
     public function testFormCsrfIsOnlyDetectedIfCsrfExtensionIsEnabled(): void
@@ -1012,7 +1004,7 @@ class FunctionalTest extends WebTestCase
         $model = $this->getModel('FormWithCsrfProtectionEnabledType');
 
         // Make sure that no token property was added
-        self::assertCount(1, $model->properties);
+        self::assertCount(1, (array) $model->properties);
         $this->assertHasProperty('name', $model);
     }
 
@@ -1020,25 +1012,25 @@ class FunctionalTest extends WebTestCase
     {
         $model = $this->getModel('EntityWithNullableSchemaSet');
 
-        self::assertCount(6, $model->properties);
+        self::assertCount(6, (array) $model->properties);
 
         // nullablePropertyNullableNotSet
-        self::assertTrue($model->properties[0]->nullable);
+        self::assertTrue($model->properties->nullablePropertyNullableNotSet->nullable);
 
         // nullablePropertyNullableFalseSet
-        self::assertSame(Generator::UNDEFINED, $model->properties[1]->nullable);
+        self::assertObjectNotHasProperty('nullable', $model->properties->nullablePropertyNullableFalseSet);
 
         // nullablePropertyNullableTrueSet
-        self::assertTrue($model->properties[2]->nullable);
+        self::assertTrue($model->properties->nullablePropertyNullableTrueSet->nullable);
 
         // nonNullablePropertyNullableNotSet
-        self::assertSame(Generator::UNDEFINED, $model->properties[3]->nullable);
+        self::assertObjectNotHasProperty('nullable', $model->properties->nonNullablePropertyNullableNotSet);
 
         // nonNullablePropertyNullableFalseSet
-        self::assertSame(Generator::UNDEFINED, $model->properties[4]->nullable);
+        self::assertObjectNotHasProperty('nullable', $model->properties->nonNullablePropertyNullableFalseSet);
 
         // nonNullablePropertyNullableTrueSet
-        self::assertTrue($model->properties[5]->nullable);
+        self::assertTrue($model->properties->nonNullablePropertyNullableTrueSet->nullable);
     }
 
     public function testContextPassedToNameConverter(): void
@@ -1047,17 +1039,15 @@ class FunctionalTest extends WebTestCase
 
         $response = $this->getOperationResponse($operation, '200');
         self::assertEquals([
-            'response' => '200',
             'description' => '',
             'content' => [
                 'application/json' => [
                     'schema' => ['$ref' => '#/components/schemas/EntityThroughNameConverter'],
                 ],
             ],
-        ], json_decode($response->toJson(), true));
+        ], self::toArray($response));
 
         self::assertEquals([
-            'schema' => 'EntityThroughNameConverter',
             'type' => 'object',
             'required' => [
                 'name_converter_context_id',
@@ -1075,10 +1065,9 @@ class FunctionalTest extends WebTestCase
                     '$ref' => '#/components/schemas/EntityThroughNameConverterNested',
                 ],
             ],
-        ], json_decode($this->getModel('EntityThroughNameConverter')->toJson(), true));
+        ], self::toArray($this->getModel('EntityThroughNameConverter')));
 
         self::assertEquals([
-            'schema' => 'EntityThroughNameConverterNested',
             'type' => 'object',
             'required' => [
                 'name_converter_context_someNestedId',
@@ -1092,21 +1081,19 @@ class FunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-        ], json_decode($this->getModel('EntityThroughNameConverterNested')->toJson(), true));
+        ], self::toArray($this->getModel('EntityThroughNameConverterNested')));
 
         $response = $this->getOperationResponse($operation, '201');
         self::assertEquals([
-            'response' => '201',
             'description' => 'Same class without context',
             'content' => [
                 'application/json' => [
                     'schema' => ['$ref' => '#/components/schemas/EntityThroughNameConverter2'],
                 ],
             ],
-        ], json_decode($response->toJson(), true));
+        ], self::toArray($response));
 
         self::assertEquals([
-            'schema' => 'EntityThroughNameConverter2',
             'type' => 'object',
             'required' => [
                 'id',
@@ -1124,10 +1111,9 @@ class FunctionalTest extends WebTestCase
                     '$ref' => '#/components/schemas/EntityThroughNameConverterNested2',
                 ],
             ],
-        ], json_decode($this->getModel('EntityThroughNameConverter2')->toJson(), true));
+        ], self::toArray($this->getModel('EntityThroughNameConverter2')));
 
         self::assertEquals([
-            'schema' => 'EntityThroughNameConverterNested2',
             'type' => 'object',
             'required' => [
                 'someNestedId',
@@ -1141,7 +1127,7 @@ class FunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-        ], json_decode($this->getModel('EntityThroughNameConverterNested2')->toJson(), true));
+        ], self::toArray($this->getModel('EntityThroughNameConverterNested2')));
     }
 
     public function testArbitraryArrayModel(): void
@@ -1149,7 +1135,6 @@ class FunctionalTest extends WebTestCase
         $this->getOperation('/api/arbitrary_array', 'get');
 
         self::assertEquals([
-            'schema' => 'Foo',
             'required' => ['articles', 'bars'],
             'properties' => [
                 'articles' => [
@@ -1161,10 +1146,9 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'type' => 'object',
-        ], json_decode($this->getModel('Foo')->toJson(), true));
+        ], self::toArray($this->getModel('Foo')));
 
         self::assertEquals([
-            'schema' => 'Bar',
             'required' => ['things', 'moreThings'],
             'properties' => [
                 'things' => class_exists(LegacyType::class) ? [
@@ -1188,14 +1172,13 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'type' => 'object',
-        ], LegacyNullable::upgrade(json_decode($this->getModel('Bar')->toJson(), true)));
+        ], LegacyNullable::upgrade(self::toArray($this->getModel('Bar'))));
     }
 
     public function testDictionaryModel(): void
     {
         $this->getOperation('/api/dictionary', 'get');
         self::assertEquals([
-            'schema' => 'Dictionary',
             'required' => ['options', 'compoundOptions', 'nestedCompoundOptions', 'modelOptions', 'listOptions', 'arrayOrDictOptions', 'integerOptions'],
             'properties' => [
                 'options' => [
@@ -1283,17 +1266,16 @@ class FunctionalTest extends WebTestCase
                 ],
             ],
             'type' => 'object',
-        ], json_decode($this->getModel('Dictionary')->toJson(), true));
+        ], self::toArray($this->getModel('Dictionary')));
     }
 
     public function testEntityWithFalsyDefaults(): void
     {
         $model = $this->getModel('EntityWithFalsyDefaults');
 
-        self::assertSame(Generator::UNDEFINED, $model->required);
+        self::assertObjectNotHasProperty('required', $model);
 
         self::assertEquals([
-            'schema' => 'EntityWithFalsyDefaults',
             'type' => 'object',
             'properties' => [
                 'zero' => [
@@ -1325,13 +1307,12 @@ class FunctionalTest extends WebTestCase
                     'default' => [],
                 ],
             ],
-        ], json_decode($model->toJson(), true));
+        ], self::toArray($model));
     }
 
     public function testRangeIntegers(): void
     {
         $expected = [
-            'schema' => 'RangeInteger',
             'required' => ['rangeInt', 'minRangeInt', 'maxRangeInt'],
             'properties' => [
                 'rangeInt' => [
@@ -1369,29 +1350,27 @@ class FunctionalTest extends WebTestCase
             ],
         ];
 
-        self::assertEquals($expected, json_decode($this->getModel('RangeInteger')->toJson(), true));
+        self::assertEquals($expected, self::toArray($this->getModel('RangeInteger')));
     }
 
     public function testSecuredApi(): void
     {
-        $securitySchemes = $this->getOpenApiDefinition('secured')->components->securitySchemes;
-        self::assertCount(2, $securitySchemes);
+        $securitySchemes = $this->getOpenApiObject('secured')->components->securitySchemes;
+        self::assertCount(2, (array) $securitySchemes);
 
-        $basicAuthScheme = $securitySchemes[0];
+        $basicAuthScheme = $securitySchemes->basicAuth;
         self::assertSame([
-            'securityScheme' => 'basicAuth',
             'type' => 'http',
             'scheme' => 'basic',
-        ], json_decode($basicAuthScheme->toJson(), true));
+        ], self::toArray($basicAuthScheme));
 
-        $apiKeyAuthScheme = $securitySchemes[1];
+        $apiKeyAuthScheme = $securitySchemes->apiKeyAuth;
         self::assertSame([
-            'securityScheme' => 'apiKeyAuth',
             'type' => 'apiKey',
             'description' => 'API Key Authentication',
             'name' => 'X-API-Key',
             'in' => 'header',
-        ], json_decode($apiKeyAuthScheme->toJson(), true));
+        ], self::toArray($apiKeyAuthScheme));
 
         $operation = $this->getOperation('/secured/article/{id}', 'get', 'secured');
 
@@ -1406,7 +1385,7 @@ class FunctionalTest extends WebTestCase
                     'ROLE_USER',
                 ],
             ],
-        ], $operation->security);
+        ], self::toArray($operation->security));
 
         $operation = $this->getOperation('/secured/article', 'post', 'secured');
 
@@ -1423,7 +1402,7 @@ class FunctionalTest extends WebTestCase
                     'ROLE_ADMIN',
                 ],
             ],
-        ], $operation->security);
+        ], self::toArray($operation->security));
 
         $operation = $this->getOperation('/secured/article/{id}', 'patch', 'secured');
 
@@ -1442,7 +1421,7 @@ class FunctionalTest extends WebTestCase
                     'ROLE_UPDATE_ARTICLE',
                 ],
             ],
-        ], $operation->security);
+        ], self::toArray($operation->security));
     }
 
     public function testModelInParameter(): void
@@ -1455,7 +1434,7 @@ class FunctionalTest extends WebTestCase
             'schema' => [
                 '$ref' => '#/components/schemas/User2',
             ],
-        ], json_decode($this->getParameter($operation, 'user', 'query')->toJson(), true));
+        ], self::toArray($this->getParameter($operation, 'user', 'query')));
 
         self::assertSame([
             'name' => 'list',
@@ -1466,6 +1445,6 @@ class FunctionalTest extends WebTestCase
                     '$ref' => '#/components/schemas/Article',
                 ],
             ],
-        ], json_decode($this->getParameter($operation, 'list', 'query')->toJson(), true));
+        ], self::toArray($this->getParameter($operation, 'list', 'query')));
     }
 }

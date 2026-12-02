@@ -14,7 +14,7 @@ namespace Nelmio\ApiDocBundle\RouteDescriber;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
 use Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber\RouteArgumentDescriberInterface;
-use OpenApi\Annotations as OA;
+use OpenApi\Specification;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactoryInterface;
 use Symfony\Component\Routing\Route;
 
@@ -32,7 +32,7 @@ final class RouteArgumentDescriber implements RouteDescriberInterface, ModelRegi
     ) {
     }
 
-    public function describe(OA\OpenApi $api, Route $route, \ReflectionMethod $reflectionMethod): void
+    public function describe(Specification $specification, Route $route, \ReflectionMethod $reflectionMethod): void
     {
         $controller = $route->getDefault('_controller');
 
@@ -46,7 +46,7 @@ final class RouteArgumentDescriber implements RouteDescriberInterface, ModelRegi
             return;
         }
 
-        foreach ($this->getOperations($api, $route) as $operation) {
+        foreach ($this->getOperations($specification, $route) as $operation) {
             foreach ($argumentMetaDataList as $argumentMetadata) {
                 foreach ($this->inlineParameterDescribers as $inlineParameterDescriber) {
                     if ($inlineParameterDescriber instanceof ModelRegistryAwareInterface) {

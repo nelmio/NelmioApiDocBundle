@@ -15,8 +15,7 @@ use Nelmio\ApiDocBundle\Attribute\Areas;
 use Nelmio\ApiDocBundle\Attribute\Operation;
 use Nelmio\ApiDocBundle\Routing\FilteredRouteCollectionBuilder;
 use Nelmio\ApiDocBundle\Util\ControllerReflector;
-use OpenApi\Attributes\Parameter;
-use OpenApi\Context;
+use OpenApi\Spec\Parameter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
@@ -315,7 +314,7 @@ class FilteredRouteCollectionBuilderTest extends TestCase
         ];
 
         $apiController = new class {
-            #[Operation(['_context' => new Context()])]
+            #[Operation]
             public function fooAction(): void
             {
             }
@@ -335,6 +334,21 @@ class FilteredRouteCollectionBuilderTest extends TestCase
             }
         };
         yield 'matching route with Swagger Annotation' => [
+            'r10',
+            new Route('/api/foo', ['_controller' => 'ApiController::fooAction']),
+            new \ReflectionMethod($apiController, 'fooAction'),
+            ['disable_default_routes' => true],
+            1,
+        ];
+
+        // kept, so that reading it fails with the migration message instead of losing the route silently
+        $apiController = new class {
+            #[\OpenApi\Attributes\Parameter]
+            public function fooAction(): void
+            {
+            }
+        };
+        yield 'matching route with a classic swagger-php attribute' => [
             'r10',
             new Route('/api/foo', ['_controller' => 'ApiController::fooAction']),
             new \ReflectionMethod($apiController, 'fooAction'),

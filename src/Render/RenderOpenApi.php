@@ -12,10 +12,6 @@
 namespace Nelmio\ApiDocBundle\Render;
 
 use Nelmio\ApiDocBundle\Exception\RenderInvalidArgumentException;
-use OpenApi\Annotations\OpenApi;
-use OpenApi\Annotations\Server;
-use OpenApi\Context;
-use OpenApi\Generator;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -81,37 +77,60 @@ class RenderOpenApi
             throw new RenderInvalidArgumentException(\sprintf('Format "%s" is not supported.', $format));
         }
 
-        /** @var OpenApi $spec */
         $spec = $this->generatorLocator->get($area)->generate();
-        $tmpServers = $spec->servers;
-        try {
-            $spec->servers = $this->getServersFromOptions($spec, $options);
 
-            return $this->openApiRenderers[$format]->render($spec, $options);
-        } finally {
-            $spec->servers = $tmpServers; // Restore original value as we should not modify OpenApi object from the generator
+        $servers = $this->getServersFromOptions($spec, $options);
+        if (null !== $servers) {
+            $spec = $this->withServers($spec, $servers);
         }
+
+        return $this->openApiRenderers[$format]->render($spec, $options);
     }
 
     /**
+     * @param array<string, mixed> $spec
      * @param array<string, mixed> $options
      *
-     * @return Server[]|Generator::UNDEFINED
+     * @return list<array<string, mixed>>|null
      */
-    private function getServersFromOptions(OpenApi $spec, array $options)
+    private function getServersFromOptions(array $spec, array $options): ?array
     {
         if (\array_key_exists('server_url', $options)) {
-            return [new Server(['url' => $options['server_url'], '_context' => new Context()])];
+            return [['url' => $options['server_url']]];
         }
 
-        if (Generator::UNDEFINED !== $spec->servers) {
-            return $spec->servers;
+        if (isset($spec['servers'])) {
+            return null;
         }
 
         if (\array_key_exists('fallback_url', $options)) {
-            return [new Server(['url' => $options['fallback_url'], '_context' => new Context()])];
+            return [['url' => $options['fallback_url']]];
         }
 
-        return Generator::UNDEFINED;
+        return null;
+    }
+
+    /**
+     * Puts the servers right after the "info" (where the compiler puts them).
+     *
+     * @param array<string, mixed>       $spec
+     * @param list<array<string, mixed>> $servers
+     *
+     * @return array<string, mixed>
+     */
+    private function withServers(array $spec, array $servers): array
+    {
+        unset($spec['servers']);
+
+        $result = [];
+        foreach ($spec as $key => $value) {
+            $result[$key] = $value;
+            if ('info' === $key) {
+                $result['servers'] = $servers;
+            }
+        }
+        $result['servers'] ??= $servers;
+
+        return $result;
     }
 }

@@ -41,7 +41,7 @@ To create a custom model describer, you need to create a class that implements t
 This interface has two methods:
 
 * ``supports(Model $model): bool``: This method should return ``true`` if your describer can handle the given model.
-* ``describe(Model $model, Schema $schema): void``: This method should populate the OpenAPI ``Schema`` for the given model.
+* ``describe(Model $model, Schema $schema): void``: This method should populate the OpenAPI ``Schema`` (an ``OpenApi\Spec\Schema``) for the given model.
 
 You can create a custom model describer for this ``Money`` class like this:
 
@@ -52,7 +52,7 @@ You can create a custom model describer for this ``Money`` class like this:
     use App\Entity\Money;
     use Nelmio\ApiDocBundle\Model\Model;
     use Nelmio\ApiDocBundle\ModelDescriber\ModelDescriberInterface;
-    use OpenApi\Annotations\Schema;
+    use OpenApi\Spec\Schema;
     use Symfony\Component\TypeInfo\Type\ObjectType;
 
     class MoneyModelDescriber implements ModelDescriberInterface
@@ -132,7 +132,7 @@ If your model implements this interface, its ``describe`` method will be called 
 
     use Nelmio\ApiDocBundle\Model\Model;
     use Nelmio\ApiDocBundle\ModelDescriber\SelfDescribingModelInterface;
-    use OpenApi\Annotations\Schema;
+    use OpenApi\Spec\Schema;
 
     class Money implements SelfDescribingModelInterface
     {
@@ -229,7 +229,7 @@ custom model describer that decorates or replaces the built-in enum describer.
 
     use Nelmio\ApiDocBundle\Model\Model;
     use Nelmio\ApiDocBundle\ModelDescriber\ModelDescriberInterface;
-    use OpenApi\Annotations\Schema;
+    use OpenApi\Spec\Schema;
     use Symfony\Component\TypeInfo\Type\EnumType;
 
     class MyEnumDescriber implements ModelDescriberInterface
