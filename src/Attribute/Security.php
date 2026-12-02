@@ -8,40 +8,22 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-
 namespace Nelmio\ApiDocBundle\Attribute;
 
-use OpenApi\Annotations\AbstractAnnotation;
-
+/**
+ * Adds a security requirement to an operation (or to every operation of a controller).
+ *
+ * `#[Security(name: null)]` removes the security requirements of the operation.
+ */
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]
-final class Security extends AbstractAnnotation
+final class Security
 {
-    public static $_types = [
-        'name' => 'string',
-        'scopes' => '[string]',
-    ];
-
-    public static $_required = ['name'];
-
-    public ?string $name;
-
     /**
-     * @var string[]
-     */
-    public array $scopes = [];
-
-    /**
-     * @param array<string, mixed> $properties
-     * @param string[]             $scopes
+     * @param string[] $scopes
      */
     public function __construct(
-        array $properties = [],
-        ?string $name = null,
-        array $scopes = [],
+        public ?string $name = null,
+        public array $scopes = [],
     ) {
-        parent::__construct($properties + [
-            'name' => $name,
-            'scopes' => $scopes,
-        ]);
     }
 }
