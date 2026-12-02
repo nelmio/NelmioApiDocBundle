@@ -39,7 +39,14 @@ class ApiDocGeneratorTest extends TestCase
 
     public function testResetClearsInMemoryDocument(): void
     {
-        $describer = $this->createCountingDescriber();
+        $describer = new class implements DescriberInterface {
+            public int $calls = 0;
+
+            public function describe(Specification $specification): void
+            {
+                ++$this->calls;
+            }
+        };
         $generator = new ApiDocGenerator([$describer, new DefaultDescriber()], [], null, null, new OpenApiBuilder());
 
         $first = $generator->generate();
@@ -88,17 +95,5 @@ class ApiDocGeneratorTest extends TestCase
 
         self::assertSame(3, $describer->calls);
         self::assertEquals(json_encode($beforeReset), json_encode($afterReset));
-    }
-
-    private function createCountingDescriber(): DescriberInterface
-    {
-        return new class implements DescriberInterface {
-            public int $calls = 0;
-
-            public function describe(Specification $specification): void
-            {
-                ++$this->calls;
-            }
-        };
     }
 }

@@ -80,7 +80,7 @@ class AnnotationReaderTest extends TestCase
             public $property2;
 
             #[OA\Property(property: 'fromMethod')]
-            public function getProperty3(#[OA\Property(property: 'fromParameter')] $value = null): string
+            public function getProperty3(#[OA\Property(property: 'fromParameter')] mixed $value = null): string
             {
                 return '';
             }

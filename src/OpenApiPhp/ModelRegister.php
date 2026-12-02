@@ -96,7 +96,7 @@ final class ModelRegister
                         throw new \InvalidArgumentException(\sprintf('Using #[Model] inside #[%s::$ref] is not allowed. You should use ::$ref with #[Schema] (or ::$schema with #[Property], #[Parameter], #[MediaType]), but within #[Response] or #[RequestBody] you should use ::$content: `#[Response(..., content: new Model())]`.', $attribute::class));
                     }
 
-                    $attribute->ref = $this->register($value, $parentGroups);
+                    self::setField($attribute, $field, $this->register($value, $parentGroups));
 
                     continue;
                 }
@@ -118,7 +118,7 @@ final class ModelRegister
             }
 
             if ('attachables' === $field && \is_array($value)) {
-                $attribute->attachables = $this->attachModels($attribute, $value, $parentGroups);
+                self::setField($attribute, $field, $this->attachModels($attribute, $value, $parentGroups));
 
                 continue;
             }
@@ -276,6 +276,11 @@ final class ModelRegister
         }
 
         return array_merge($parentGroups ?? [], $model->groups);
+    }
+
+    private static function setField(AttributeInterface $attribute, string $field, mixed $value): void
+    {
+        $attribute->{$field} = $value;
     }
 
     /**

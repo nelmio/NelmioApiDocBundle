@@ -255,6 +255,10 @@ final class Util
                 return;
             }
 
+            if (!$attribute instanceof OA\AbstractAttribute) {
+                throw new \InvalidArgumentException(\sprintf('Merging an array into "%s" is not supported.', $attribute::class));
+            }
+
             $from = self::getParser()->parseAttribute($attribute::class, self::normalize($from));
         }
 
@@ -419,7 +423,7 @@ final class Util
      */
     public static function fingerprint(AttributeInterface $attribute): string
     {
-        return json_encode(self::toArray($attribute), \JSON_THROW_ON_ERROR | \JSON_PARTIAL_OUTPUT_ON_ERROR);
+        return json_encode(self::toArray($attribute), \JSON_THROW_ON_ERROR);
     }
 
     /**
