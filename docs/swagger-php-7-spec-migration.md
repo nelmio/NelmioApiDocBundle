@@ -271,4 +271,49 @@ The status of each step and the differences found are recorded in the implementa
 
 ## 8. Implementation notes
 
-(Filled in as the steps land.)
+All the steps of §7 are done on the branch. Notes on what the implementation had to settle:
+
+* **Running the spec pipeline without the deprecated mode API.** `OpenApiBuilder` creates, per build, an
+  anonymous subclass of `OpenApi\Builder` whose `build()` calls `doBuildSpec()` and whose
+  `createSpecification()` returns the bundle's `Specification`. No source is scanned, so the swagger-php
+  resolver and augmenters only see what the describers built (plus the user attributes they read, which keep
+  their reflectors).
+* **Default augmenters tuned to the classic output** (`OpenApiBuilder::configureAugmenters()`):
+  `OperationIds` is removed (the bundle names operations after routes, as the classic `OperationId`
+  processor was removed before), `Cleanup` is disabled (classic `CleanUnusedComponents` was opt-in; register
+  `OpenApi\Augmenter\Cleanup` with the `nelmio_api_doc.augmenter` tag to enable it), `Tags` keeps every
+  declared tag, and `Types` only infers the type of schemas that come from user attributes (the ones the
+  bundle generates keep the type their describer gives them).
+* **Compilers** (`OpenApiPhp\ClassicOutputCompilerTrait`): a request body is kept whatever the HTTP method
+  (the 3.0/3.1 compilers drop it on GET, DELETE, ...; the classic serializer kept it), and an empty
+  `paths` object is always written.
+* **Bundle augmenters** (`MapQueryString`, `MapRequestPayload`, `NullableProperty`) run in the `reduce`
+  group, so that a user-registered `Cleanup` (also `reduce`) still runs after them, as
+  `CleanUnusedComponents` ran after the classic processors.
+* **Reading attributes**: `AttributeReader` extends `OpenApi\Utils\AttributeFactory` (not deprecated). It
+  reads method and parameter attributes without requiring them to form a complete operation (the swagger-php
+  assembler throws on a parameter attribute next to a lone response attribute), and throws when it finds a
+  classic attribute.
+* **Merging** (`Util::mergeAttribute()`): a field is unset when it holds its declared default (`null`, or
+  `Undefined::UNDEFINED` for `description`, `example`, `default`, `const`, ...), so an explicit `null`
+  default or an explicit empty `security: []` survive a merge, as they did in the classic model.
+* **`Model::$name`** is not `readonly`: swagger-php copies attributes it fans out to several operations
+  (`fan: Fan::All`), and the copy writes every property.
+
+Verification (swagger-php 7.11.0, PHP 8.5, Symfony 8.2):
+
+* test suite: 455 tests, 1 failure, 23 skipped. The failure (`ControllerTest` "Custom model names", order of
+  a `required` list) also fails on upstream 5.x with the same dependencies (449 tests, 1 failure, 23
+  skipped); the 23 skipped tests need `symfony/property-info`'s legacy `Type`, absent from Symfony 8.
+* the JSON fixtures of `ControllerTest` are unchanged except `JmsOptOutController.json`, where the rector set
+  changed the user code (`type: 'date'` became `type: 'string', format: 'date'`).
+* PHPStan: no error that upstream 5.x does not also report with the same dependencies.
+* with `Symfony\Component\ErrorHandler\DebugClassLoader` enabled, loading every class of `src/` and
+  generating the documents of the functional test kernel triggers no deprecation and loads no classic
+  swagger-php class (`OpenApi\Annotations\*`, `OpenApi\Attributes\*`, `Generator`, `Analysis`,
+  `Context`, `HybridBridge`, ...). The same check on upstream 5.x reports the four classes of §1.
+
+Left to do:
+
+* the `.rst` documentation (`docs/`) still shows classic `OpenApi\Attributes` examples;
+* the `CHANGELOG.md` entry and the `5.x`/`6.x` branch alias decision belong to the release.
