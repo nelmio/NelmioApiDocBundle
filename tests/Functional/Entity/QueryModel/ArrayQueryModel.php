@@ -11,7 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity\QueryModel;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 class ArrayQueryModel
 {
@@ -22,7 +22,7 @@ class ArrayQueryModel
     /**
      * @var list<int> $productIds
      */
-    #[OA\Property(description: 'List of product ids', type: 'array', items: new OA\Items(type: 'integer'))]
+    #[OAS\Property(schema: new OAS\Schema(description: 'List of product ids', type: 'array', items: new OAS\Schema\Items(type: 'integer')))]
     private array $productIds;
 
     /**

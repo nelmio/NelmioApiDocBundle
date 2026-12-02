@@ -12,8 +12,8 @@
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
 use JMS\Serializer\Annotation as Serializer;
-use OpenApi\Attributes as OA;
 use Symfony\Component\Validator\Constraints as Assert;
+use OpenApi\Spec as OAS;
 
 /**
  * User.
@@ -24,18 +24,18 @@ class JMSUser
     #[Serializer\Type('integer')]
     #[Serializer\Expose]
     #[Serializer\Groups(['list'])]
-    #[OA\Property(description: 'User id', readOnly: true, title: 'userid', example: 1, default: null)]
+    #[OAS\Property(schema: new OAS\Schema(description: 'User id', readOnly: true, title: 'userid', example: 1, default: null))]
     private $id;
 
     #[Serializer\Type('int')]
     #[Serializer\Expose]
     #[Serializer\SerializedName('daysOnline')]
-    #[OA\Property(default: 0, minimum: 1, maximum: 300)]
+    #[OAS\Property(schema: new OAS\Schema(default: 0, minimum: 1, maximum: 300))]
     private $daysOnline;
 
     #[Serializer\Type('string')]
     #[Serializer\Expose]
-    #[OA\Property(readOnly: false)]
+    #[OAS\Property(schema: new OAS\Schema(readOnly: false))]
     #[Serializer\Groups(['details'])]
     private $email;
 
@@ -47,7 +47,7 @@ class JMSUser
     #[Serializer\Type('array<string>')]
     #[Serializer\Accessor(getter: 'getRoles', setter: 'setRoles')]
     #[Serializer\Expose]
-    #[OA\Property(default: ['user'], description: 'Roles list', example: '["ADMIN","SUPERUSER"]', title: 'roles')]
+    #[OAS\Property(schema: new OAS\Schema(default: ['user'], description: 'Roles list', example: '["ADMIN","SUPERUSER"]', title: 'roles'))]
     protected $roles;
 
     /**
@@ -60,7 +60,7 @@ class JMSUser
     #[Serializer\Type('string')]
     private $password;
 
-    #[OA\Property(property: 'last_update', type: 'date')]
+    #[OAS\Property(property: 'last_update', schema: new OAS\Schema(type: 'string', format: 'date'))]
     #[Serializer\Expose]
     private $updatedAt;
 
@@ -89,7 +89,7 @@ class JMSUser
     #[Serializer\Type('integer')]
     #[Serializer\Expose]
     #[Serializer\SerializedName('friendsNumber')]
-    #[OA\Property(type: 'string', minLength: 1, maxLength: 100)]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string', minLength: 1, maxLength: 100))]
     private $friendsNumber;
 
     #[Serializer\Type(User::class)]
@@ -110,7 +110,7 @@ class JMSUser
      */
     #[Serializer\Type('string')]
     #[Serializer\Expose]
-    #[OA\Property(enum: ['disabled', 'enabled'])]
+    #[OAS\Property(schema: new OAS\Schema(enum: ['disabled', 'enabled']))]
     private $status;
 
     /**

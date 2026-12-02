@@ -13,10 +13,10 @@ namespace Nelmio\ApiDocBundle\Tests\Functional;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use OpenApi\Annotations as OAAnnotations;
-use OpenApi\Attributes as OAAttributes;
 use OpenApi\Generator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
+use OpenApi\Spec as OAS;
 
 class FunctionalTest extends WebTestCase
 {
@@ -429,7 +429,7 @@ class FunctionalTest extends WebTestCase
     {
         $operation = $this->getOperation('/api/inline_path_parameters', 'get');
         self::assertCount(1, $operation->parameters);
-        self::assertInstanceOf(OAAttributes\PathParameter::class, $operation->parameters[0]);
+        self::assertInstanceOf(OAS\Parameter\Path::class, $operation->parameters[0]);
         self::assertSame($operation->parameters[0]->name, 'product_id');
         self::assertSame($operation->parameters[0]->schema->type, 'string');
     }

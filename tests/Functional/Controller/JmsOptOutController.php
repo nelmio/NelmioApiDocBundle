@@ -13,14 +13,14 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
 use Nelmio\ApiDocBundle\Attribute\Model;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\JMSUser;
-use OpenApi\Attributes as OA;
 use Symfony\Component\Routing\Attribute\Route;
+use OpenApi\Spec as OAS;
 
 #[Route(host: 'api.example.com')]
 final class JmsOptOutController
 {
     #[Route('/api/jms', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSUser::class)
@@ -30,7 +30,7 @@ final class JmsOptOutController
     }
 
     #[Route('/api/jms_opt_out', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSUser::class, serializationContext: ['useJms' => false])

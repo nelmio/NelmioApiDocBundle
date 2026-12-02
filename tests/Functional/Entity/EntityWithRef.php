@@ -11,9 +11,9 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
-#[OA\Schema(ref: '#/components/schemas/Test')]
+#[OAS\Schema(ref: '#/components/schemas/Test')]
 class EntityWithRef
 {
     /**

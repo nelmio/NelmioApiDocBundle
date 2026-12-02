@@ -11,9 +11,9 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
-use OpenApi\Attributes as OA;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
+use OpenApi\Spec as OAS;
 
 class SymfonyConstraintsWithValidationGroups
 {
@@ -34,7 +34,7 @@ class SymfonyConstraintsWithValidationGroups
     /**
      * @var array
      */
-    #[OA\Property(type: 'array', items: new OA\Items(type: 'string'))]
+    #[OAS\Property(schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string')))]
     #[Assert\Valid]
     public $propertyArray;
 

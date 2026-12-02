@@ -13,14 +13,14 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
 use Nelmio\ApiDocBundle\Attribute\Model;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\BazingaUser;
-use OpenApi\Attributes as OA;
 use Symfony\Component\Routing\Attribute\Route;
+use OpenApi\Spec as OAS;
 
 #[Route(host: 'api.example.com')]
 class BazingaController
 {
     #[Route(path: '/api/bazinga', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: BazingaUser::class)
@@ -30,7 +30,7 @@ class BazingaController
     }
 
     #[Route(path: '/api/bazinga_foo', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: BazingaUser::class, groups: ['foo'])

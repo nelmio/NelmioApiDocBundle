@@ -17,14 +17,14 @@ use Nelmio\ApiDocBundle\Tests\Functional\Entity\QueryModel\PaginationQueryModel;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\QueryModel\SortQueryModel;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\SymfonyConstraintsWithValidationGroups;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\SymfonyMapQueryString;
-use OpenApi\Attributes as OA;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\Routing\Attribute\Route;
+use OpenApi\Spec as OAS;
 
 class MapQueryStringController
 {
     #[Route('/article_map_query_string', methods: ['GET'])]
-    #[OA\Response(response: '200', description: '')]
+    #[OAS\Response(response: '200', description: '')]
     public function fetchArticleFromMapQueryString(
         #[MapQueryString]
         SymfonyMapQueryString $article81Query,
@@ -32,7 +32,7 @@ class MapQueryStringController
     }
 
     #[Route('/article_map_query_string_nullable', methods: ['GET'])]
-    #[OA\Response(response: '200', description: '')]
+    #[OAS\Response(response: '200', description: '')]
     public function fetchArticleFromMapQueryStringNullable(
         #[MapQueryString]
         ?SymfonyMapQueryString $article81Query,
@@ -40,7 +40,7 @@ class MapQueryStringController
     }
 
     #[Route('/article_map_query_string_passes_validation_groups', methods: ['GET'])]
-    #[OA\Response(response: '200', description: '')]
+    #[OAS\Response(response: '200', description: '')]
     public function fetchArticleFromMapQueryStringHandlesValidationGroups(
         #[MapQueryString(validationGroups: ['test'])]
         SymfonyConstraintsWithValidationGroups $symfonyConstraintsWithValidationGroups,
@@ -48,33 +48,33 @@ class MapQueryStringController
     }
 
     #[Route('/article_map_query_string_overwrite_parameters', methods: ['GET'])]
-    #[OA\Parameter(
+    #[OAS\Parameter(
         name: 'id',
         in: 'query',
-        schema: new OA\Schema(type: 'string', nullable: true),
+        schema: new OAS\Schema(type: 'string', nullable: true),
         description: 'Query parameter id description'
     )]
-    #[OA\Parameter(
+    #[OAS\Parameter(
         name: 'name',
         in: 'query',
         description: 'Query parameter name description'
     )]
-    #[OA\Parameter(
+    #[OAS\Parameter(
         name: 'nullableName',
         in: 'query',
         description: 'Query parameter nullableName description'
     )]
-    #[OA\Parameter(
+    #[OAS\Parameter(
         name: 'articleType81',
         in: 'query',
         description: 'Query parameter articleType81 description'
     )]
-    #[OA\Parameter(
+    #[OAS\Parameter(
         name: 'nullableArticleType81',
         in: 'query',
         description: 'Query parameter nullableArticleType81 description'
     )]
-    #[OA\Response(response: '200', description: '')]
+    #[OAS\Response(response: '200', description: '')]
     public function fetchArticleFromMapQueryStringOverwriteParameters(
         #[MapQueryString]
         SymfonyMapQueryString $article81Query,
@@ -82,7 +82,7 @@ class MapQueryStringController
     }
 
     #[Route('/article_map_query_string_many_parameters', methods: ['GET'])]
-    #[OA\Response(response: '200', description: '')]
+    #[OAS\Response(response: '200', description: '')]
     public function fetchArticleWithManyParameters(
         #[MapQueryString]
         FilterQueryModel $filterQuery,
@@ -96,7 +96,7 @@ class MapQueryStringController
     }
 
     #[Route('/article_map_query_string_many_parameters_optional')]
-    #[OA\Response(response: '200', description: '')]
+    #[OAS\Response(response: '200', description: '')]
     public function fetchArticleWithManyOptionalParameters(
         #[MapQueryString]
         ?FilterQueryModel $filterQuery,

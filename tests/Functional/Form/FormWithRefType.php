@@ -11,12 +11,12 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Form;
 
-use OpenApi\Attributes as OAT;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use OpenApi\Spec as OAS;
 
-#[OAT\Schema(ref: '#/components/schemas/Test')]
+#[OAS\Schema(ref: '#/components/schemas/Test')]
 class FormWithRefType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
