@@ -13,6 +13,7 @@ namespace Nelmio\ApiDocBundle\Routing;
 
 use Nelmio\ApiDocBundle\Attribute\Areas;
 use Nelmio\ApiDocBundle\Attribute\Security;
+use Nelmio\ApiDocBundle\OpenApiPhp\AttributeReader;
 use Nelmio\ApiDocBundle\Util\ControllerReflector;
 use OpenApi\Contracts\AttributeInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -145,8 +146,19 @@ final class FilteredRouteCollectionBuilder
         }
 
         // any OpenAPI attribute (swagger-php spec attributes, and the bundle's own Operation, Model and Security)
-        return [] !== $method->getAttributes(AttributeInterface::class, \ReflectionAttribute::IS_INSTANCEOF)
-            || [] !== $method->getAttributes(Security::class, \ReflectionAttribute::IS_INSTANCEOF);
+        if ([] !== $method->getAttributes(AttributeInterface::class, \ReflectionAttribute::IS_INSTANCEOF)
+            || [] !== $method->getAttributes(Security::class, \ReflectionAttribute::IS_INSTANCEOF)) {
+            return true;
+        }
+
+        // classic attributes keep the route: reading it then fails with the migration message instead of dropping it silently
+        foreach ($method->getAttributes() as $attribute) {
+            if (is_a($attribute->getName(), AttributeReader::CLASSIC_ANNOTATION, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

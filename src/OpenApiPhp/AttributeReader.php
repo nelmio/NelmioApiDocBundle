@@ -27,7 +27,12 @@ final class AttributeReader extends AttributeFactory
     /**
      * The class of the deprecated swagger-php classic attributes and annotations, which the bundle does not read.
      */
-    private const CLASSIC_ANNOTATION = 'OpenApi\\Annotations\\AbstractAnnotation';
+    /**
+     * Base class of the swagger-php classic annotations and attributes (deprecated, not read anymore).
+     *
+     * @internal
+     */
+    public const CLASSIC_ANNOTATION = 'OpenApi\\Annotations\\AbstractAnnotation';
 
     /**
      * The attributes of a class, a property, a class constant or a method parameter.

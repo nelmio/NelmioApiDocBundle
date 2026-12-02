@@ -340,6 +340,21 @@ class FilteredRouteCollectionBuilderTest extends TestCase
             ['disable_default_routes' => true],
             1,
         ];
+
+        // kept, so that reading it fails with the migration message instead of losing the route silently
+        $apiController = new class {
+            #[\OpenApi\Attributes\Parameter]
+            public function fooAction(): void
+            {
+            }
+        };
+        yield 'matching route with a classic swagger-php attribute' => [
+            'r10',
+            new Route('/api/foo', ['_controller' => 'ApiController::fooAction']),
+            new \ReflectionMethod($apiController, 'fooAction'),
+            ['disable_default_routes' => true],
+            1,
+        ];
     }
 
     public function testRoutesWithInvalidController(): void
