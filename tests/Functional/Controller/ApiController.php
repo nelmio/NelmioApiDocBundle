@@ -565,7 +565,7 @@ class ApiController
     }
 
     #[Route('/swagger/model-parameter', methods: 'GET')]
-    #[OAS\Parameter(name: 'user', in: 'query', content: new Model(type: User::class))]
+    #[OAS\Parameter(name: 'user', in: 'query', schema: new Model(type: User::class))]
     #[OAS\Parameter(
         name: 'list',
         in: 'query',

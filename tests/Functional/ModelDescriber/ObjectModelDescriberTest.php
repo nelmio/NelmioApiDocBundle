@@ -14,11 +14,11 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\ModelDescriber;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
 use Nelmio\ApiDocBundle\ModelDescriber\ObjectModelDescriber;
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\Tests\Functional\LegacyNullable;
 use Nelmio\ApiDocBundle\Tests\Functional\WebTestCase;
-use OpenApi\Annotations as OA;
-use OpenApi\Annotations\OpenApi;
+use OpenApi\Compiler\OpenApi30Compiler;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\TypeInfo\Type;
@@ -31,11 +31,9 @@ class ObjectModelDescriberTest extends WebTestCase
     {
         self::bootKernel();
 
-        $context = Util::createContext(['version' => '3.0.0']);
-        $openApi = new OpenApi(['_context' => $context]);
         $this->modelDescriber = self::getContainer()->get('nelmio_api_doc.model_describers.object');
 
-        $modelRegistry = new ModelRegistry([$this->modelDescriber], $openApi);
+        $modelRegistry = new ModelRegistry([$this->modelDescriber], new Specification());
 
         $this->modelDescriber->setModelRegistry($modelRegistry);
     }
@@ -46,9 +44,7 @@ class ObjectModelDescriberTest extends WebTestCase
     public function testItDescribes(string $class, string $fixtureDir): void
     {
         $model = new Model(Type::object($class));
-        $schema = new OA\Schema([
-            'type' => 'object',
-        ]);
+        $schema = new OA\Schema(type: 'object');
 
         try {
             $this->modelDescriber->describe($model, $schema);
@@ -56,13 +52,16 @@ class ObjectModelDescriberTest extends WebTestCase
             self::markTestIncomplete($e->getMessage());
         }
 
+        $json = self::toJson($schema);
+
         if (!file_exists($fixtureDir)) {
-            file_put_contents($fixtureDir, LegacyNullable::upgradeJson($schema->toJson()));
+            file_put_contents($fixtureDir, LegacyNullable::upgradeJson($json));
         }
 
-        self::assertSame(
-            self::getFixture($fixtureDir),
-            LegacyNullable::upgradeJson($schema->toJson()),
+        // the order of the keys of a JSON object is not significant (the spec compiler writes `type` first)
+        self::assertEquals(
+            json_decode(self::getFixture($fixtureDir), false, 512, \JSON_THROW_ON_ERROR),
+            json_decode(LegacyNullable::upgradeJson($json), false, 512, \JSON_THROW_ON_ERROR),
         );
     }
 
@@ -109,6 +108,24 @@ class ObjectModelDescriberTest extends WebTestCase
                 str_replace('.php', '.json', $file->getPathname()),
             ];
         }
+    }
+
+    /**
+     * The schema as it is written in an OpenAPI 3.0 document.
+     */
+    protected static function toJson(OA\Schema $schema): string
+    {
+        $compiler = new class extends OpenApi30Compiler {
+            /**
+             * @return array<string, mixed>|\stdClass
+             */
+            public function compileOneSchema(OA\Schema $schema): array|\stdClass
+            {
+                return $this->compileSchema($schema);
+            }
+        };
+
+        return json_encode($compiler->compileOneSchema($schema), \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR);
     }
 
     protected static function getFixture(string $fixture): string

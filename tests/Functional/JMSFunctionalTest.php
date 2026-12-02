@@ -34,8 +34,7 @@ class JMSFunctionalTest extends WebTestCase
                     'type' => 'integer',
                 ],
             ],
-            'schema' => 'JMSPicture',
-        ], json_decode($this->getModel('JMSPicture')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSPicture'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
             'type' => 'object',
@@ -44,8 +43,7 @@ class JMSFunctionalTest extends WebTestCase
                     'type' => 'integer',
                 ],
             ],
-            'schema' => 'JMSPicture_mini',
-        ], json_decode($this->getModel('JMSPicture_mini')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSPicture_mini'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testModeChatDocumentation(): void
@@ -63,8 +61,7 @@ class JMSFunctionalTest extends WebTestCase
                     'type' => 'array',
                 ],
             ],
-            'schema' => 'JMSChat',
-        ], json_decode($this->getModel('JMSChat')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSChat'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
             'type' => 'object',
@@ -73,8 +70,7 @@ class JMSFunctionalTest extends WebTestCase
                     '$ref' => '#/components/schemas/JMSPicture',
                 ],
             ],
-            'schema' => 'JMSChatUser',
-        ], json_decode($this->getModel('JMSChatUser')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSChatUser'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testModelDocumentation(): void
@@ -220,12 +216,10 @@ class JMSFunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['not_null_friend'],
-            'schema' => 'JMSUser',
-        ], json_decode($this->getModel('JMSUser')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSUser'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
-            'schema' => 'VirtualTypeClassDoesNotExistsHandlerNotDefined',
-        ], json_decode($this->getModel('VirtualTypeClassDoesNotExistsHandlerNotDefined')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('VirtualTypeClassDoesNotExistsHandlerNotDefined'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
             'type' => 'object',
@@ -234,8 +228,7 @@ class JMSFunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-            'schema' => 'VirtualTypeClassDoesNotExistsHandlerDefined',
-        ], json_decode($this->getModel('VirtualTypeClassDoesNotExistsHandlerDefined')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('VirtualTypeClassDoesNotExistsHandlerDefined'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testModelComplexDualDocumentation(): void
@@ -253,8 +246,7 @@ class JMSFunctionalTest extends WebTestCase
                     '$ref' => '#/components/schemas/JMSUser',
                 ],
             ],
-            'schema' => 'JMSDualComplex',
-        ], json_decode($this->getModel('JMSDualComplex')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSDualComplex'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testNestedGroups(): void
@@ -265,8 +257,7 @@ class JMSFunctionalTest extends WebTestCase
                 'living' => ['$ref' => '#/components/schemas/JMSChatLivingRoom'],
                 'dining' => ['$ref' => '#/components/schemas/JMSChatRoom'],
             ],
-            'schema' => 'JMSChatFriend',
-        ], json_decode($this->getModel('JMSChatFriend')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSChatFriend'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
             'type' => 'object',
@@ -274,8 +265,7 @@ class JMSFunctionalTest extends WebTestCase
                 'id1' => ['type' => 'integer'],
                 'id3' => ['type' => 'integer'],
             ],
-            'schema' => 'JMSChatRoom',
-        ], json_decode($this->getModel('JMSChatRoom')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSChatRoom'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testModelComplexDocumentation(): void
@@ -293,8 +283,7 @@ class JMSFunctionalTest extends WebTestCase
                 'id',
                 'user',
             ],
-            'schema' => 'JMSComplex',
-        ], json_decode($this->getModel('JMSComplex')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSComplex'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testYamlConfig(): void
@@ -312,8 +301,7 @@ class JMSFunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-            'schema' => 'VirtualProperty',
-        ], json_decode($this->getModel('VirtualProperty')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('VirtualProperty'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testNoCollisionsAreGenerated(): void
@@ -339,8 +327,7 @@ class JMSFunctionalTest extends WebTestCase
                     'default' => 'default',
                 ],
             ],
-            'schema' => 'JMSNamingStrategyConstraints',
-        ], json_decode($this->getModel('JMSNamingStrategyConstraints')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSNamingStrategyConstraints'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testEnumSupport(): void
@@ -364,38 +351,33 @@ class JMSFunctionalTest extends WebTestCase
                     '$ref' => '#/components/schemas/ArticleType81',
                 ],
             ],
-            'schema' => 'Article81',
-        ], json_decode($this->getModel('Article81')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('Article81'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
-            'schema' => 'ArticleType81',
             'type' => 'string',
             'enum' => [
                 'draft',
                 'final',
             ],
-        ], json_decode($this->getModel('ArticleType81')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('ArticleType81'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
-            'schema' => 'ArticleType81',
             'type' => 'string',
             'enum' => [
                 'draft',
                 'final',
             ],
-        ], json_decode($this->getModel('ArticleType81')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('ArticleType81'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
-            'schema' => 'ArticleType812',
             'type' => 'string',
             'enum' => [
                 'DRAFT',
                 'FINAL',
             ],
-        ], json_decode($this->getModel('ArticleType812')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('ArticleType812'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
-            'schema' => 'JMSEnum',
             'type' => 'object',
             'properties' => [
                 'enum_value' => [
@@ -417,7 +399,7 @@ class JMSFunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-        ], json_decode($this->getModel('JMSEnum')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSEnum'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testModeDiscriminatorMap(): void
@@ -429,8 +411,7 @@ class JMSFunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-            'schema' => 'JMSManager',
-        ], json_decode($this->getModel('JMSManager')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSManager'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
             'type' => 'object',
@@ -442,15 +423,13 @@ class JMSFunctionalTest extends WebTestCase
                     'type' => 'string',
                 ],
             ],
-            'schema' => 'JMSAdministrator',
-        ], json_decode($this->getModel('JMSAdministrator')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSAdministrator'), \JSON_THROW_ON_ERROR), true));
 
         self::assertEquals([
             'oneOf' => [
                 ['$ref' => '#/components/schemas/JMSManager'],
                 ['$ref' => '#/components/schemas/JMSAdministrator'],
             ],
-            'schema' => 'JMSAbstractUser',
             'discriminator' => [
                 'propertyName' => 'type',
                 'mapping' => [
@@ -458,20 +437,19 @@ class JMSFunctionalTest extends WebTestCase
                     'administrator' => '#/components/schemas/JMSAdministrator',
                 ],
             ],
-        ], json_decode($this->getModel('JMSAbstractUser')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSAbstractUser'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testIgnoredProperty(): void
     {
         self::assertEquals([
-            'schema' => 'JMSIgnoredProperty',
             'type' => 'object',
             'properties' => [
                 'regular_property' => [
                     'type' => 'string',
                 ],
             ],
-        ], json_decode($this->getModel('JMSIgnoredProperty')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('JMSIgnoredProperty'), \JSON_THROW_ON_ERROR), true));
     }
 
     /**

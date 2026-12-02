@@ -41,7 +41,7 @@ final class Model extends Ref
         public ?array $groups = null,
         public array $options = [],
         public array $serializationContext = [],
-        public readonly ?string $name = null,
+        public ?string $name = null,
     ) {
         parent::__construct(ref: $type);
     }

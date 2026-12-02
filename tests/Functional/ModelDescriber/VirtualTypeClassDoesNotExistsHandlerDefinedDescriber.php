@@ -14,7 +14,7 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\ModelDescriber;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\ModelDescriber\ModelDescriberInterface;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 
@@ -23,8 +23,7 @@ class VirtualTypeClassDoesNotExistsHandlerDefinedDescriber implements ModelDescr
     public function describe(Model $model, OA\Schema $schema): void
     {
         $schema->type = 'object';
-        $property = Util::getProperty($schema, 'custom_prop');
-        $property->type = 'string';
+        Util::getPropertySchema($schema, 'custom_prop')->type = 'string';
     }
 
     public function supports(Model $model): bool

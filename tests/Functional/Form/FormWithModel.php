@@ -23,7 +23,7 @@ class FormWithModel extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
-            ->add('quz', TextType::class, ['documentation' => ['ref' => new Model(['type' => User::class])]]);
+            ->add('quz', TextType::class, ['documentation' => ['ref' => new Model(type: User::class)]]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

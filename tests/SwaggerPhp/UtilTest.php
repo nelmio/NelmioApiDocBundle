@@ -375,6 +375,7 @@ class UtilTest extends TestCase
         $assertDefaults = [
             'info' => $requiredInfo,
             'openapi' => '3.0.0',
+            'paths' => [],
         ];
 
         foreach ([false, true] as $overwrite) {
@@ -611,9 +612,6 @@ class UtilTest extends TestCase
             $merge,
             ['tags' => \array_slice($merge['tags'], 0, 2, true)]
         );
-        // the OpenAPI 3.0 compiler drops the request body of a GET operation (the classic model kept it);
-        // the merge itself keeps it, see testMergeDocumentKeepsTheRequestBodyOfAGetOperation()
-        unset($heavyAssert['paths']['/path/to/resource']['get']['requestBody']);
 
         yield 'heavy nested merge array' => [
             'setup' => $setupDefaults,
@@ -819,12 +817,11 @@ class UtilTest extends TestCase
     private static function build(Specification $specification): array
     {
         $builder = new OpenApiBuilder();
-        // the classic test asserted on the merged document as is; keep the augmenters which would remove
-        // unreferenced components and unused tags, or add operation ids, out of the way
-        $builder->removeAugmenter(Augmenter\Cleanup::class);
+        // the classic test asserted on the merged document only, without the tags of the operations
+        // added to the document tags
         $builder->removeAugmenter(Augmenter\Tags::class);
-        $builder->removeAugmenter(Augmenter\OperationIds::class);
 
-        return $builder->build($specification);
+        // decoded from JSON, as the classic test did
+        return json_decode(json_encode($builder->build($specification), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
     }
 }
