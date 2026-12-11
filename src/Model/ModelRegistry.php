@@ -144,7 +144,12 @@ final class ModelRegistry
             }
             if ($modelDescriber->supports($model)) {
                 if (null === $name) {
-                    $schema = new OA\Schema([]);
+                    $schema = new OA\Schema([
+                        '_context' => Util::createContext([
+                            'generated' => true,
+                            'version' => $this->api->_context->getVersion(),
+                        ]),
+                    ]);
                 } else {
                     $schema = Util::getSchema($this->api, $name);
                 }
