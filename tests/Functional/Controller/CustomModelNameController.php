@@ -13,15 +13,16 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\Controller;
 
 use Nelmio\ApiDocBundle\Attribute\Model;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\Article;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/custom_model_names')]
+#[OAS\Components]
 final class CustomModelNameController
 {
     #[Route('/unique', methods: 'POST')]
-    #[OA\RequestBody(
+    #[OAS\RequestBody(
         description: 'Request body description',
         content: new Model(type: Article::class, name: 'MyUniqueArticle'),
     )]
@@ -30,7 +31,7 @@ final class CustomModelNameController
     }
 
     #[Route('/plain', methods: 'POST')]
-    #[OA\RequestBody(
+    #[OAS\RequestBody(
         description: 'Request body description',
         content: new Model(type: Article::class, name: 'MyPlainArticle'),
     )]
@@ -39,7 +40,7 @@ final class CustomModelNameController
     }
 
     #[Route('/plain', methods: 'GET')]
-    #[OA\Response(
+    #[OAS\Response(
         response: Response::HTTP_OK,
         description: 'An article',
         content: new Model(type: Article::class, name: 'MyPlainArticle'),
@@ -49,12 +50,12 @@ final class CustomModelNameController
     }
 
     #[Route('/plain/all', methods: 'GET')]
-    #[OA\Response(
+    #[OAS\Response(
         response: Response::HTTP_OK,
         description: 'Array of articles',
-        content: new OA\JsonContent(
+        content: new OAS\MediaType\Json(
             type: 'array',
-            items: new OA\Items(ref: new Model(type: Article::class, name: 'MyPlainArticle'))
+            items: new OAS\Schema\Items(ref: new Model(type: Article::class, name: 'MyPlainArticle'))
         )
     )]
     public function getAllPlainArticles(): void
@@ -62,7 +63,7 @@ final class CustomModelNameController
     }
 
     #[Route(methods: 'GET')]
-    #[OA\Response(
+    #[OAS\Response(
         response: Response::HTTP_OK,
         description: 'Normal article without custom model name',
         content: new Model(type: Article::class),

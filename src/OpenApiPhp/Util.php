@@ -11,628 +11,609 @@
 
 namespace Nelmio\ApiDocBundle\OpenApiPhp;
 
-use OpenApi\Annotations as OA;
-use OpenApi\Context;
-use OpenApi\Generator;
+use OpenApi\Contracts\AttributeInterface;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
+use OpenApi\Undefined;
 
 /**
- * Class Util.
+ * Helpers to find or create the spec attributes of a {@see Specification} under construction.
  *
- * This class acts as compatibility layer between NelmioApiDocBundle and swagger-php.
+ * Every "get" helper returns the existing attribute when there is one, and creates (and attaches)
+ * a new one otherwise.
  *
- * It was written to replace the GuilhemN/swagger layer as a lower effort to maintain alternative.
- *
- * The main purpose of this class is to search for and create child Annotations
- * of swagger Annotation classes with the following convenience methods
- * to get or create the respective Annotation instances if not found
- *
- * @see Util::getPath()
- * @see Util::getSchema()
- * @see Util::getProperty()
- * @see Util::getOperation()
- * @see Util::getOperationParameter()
- *
- * which in turn get or create the Annotation instances through the following more general methods
- * @see Util::getChild()
- * @see Util::getCollectionItem()
- * @see Util::getIndexedCollectionItem()
- *
- * which then searches for an existing Annotation through
- * @see Util::searchCollectionItem()
- * @see Util::searchIndexedCollectionItem()
- *
- * and if not found the Annotation creates it through
- * @see Util::createCollectionItem()
- * @see Util::createContext()
- *
- * The merge method @see \Nelmio\ApiDocBundle\OpenApiPhp\Util::merge() has the main purpose to be able
- * to merge properties from an deeply nested array of Annotation properties in the structure of a
- * generated swagger json decoded array.
+ * @internal
  */
 final class Util
 {
     /**
-     * All http method verbs as known by swagger.
-     *
-     * @var string[]
+     * All the HTTP methods an operation can be described for.
      */
     public const OPERATIONS = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'trace', 'query'];
 
     /**
-     * Return an existing PathItem object from $api->paths[] having its member path set to $path.
-     * Create, add to $api->paths[] and return this new PathItem object and set the property if none found.
-     *
-     * @see OA\OpenApi::$paths
-     * @see OA\PathItem::path
+     * The prefix of a reference to a component schema.
      */
-    public static function getPath(OA\OpenApi $api, string $path): OA\PathItem
+    public const SCHEMA_REF = '#/components/schemas/';
+
+    private static ?ArrayParser $parser = null;
+
+    /**
+     * Whether a value is unset: `null`, or `Undefined::UNDEFINED` for the fields that distinguish an
+     * explicit `null` from an unset value.
+     */
+    public static function isDefault(mixed $value): bool
     {
-        return self::getIndexedCollectionItem($api, OA\PathItem::class, $path);
+        return null === $value || Undefined::UNDEFINED === $value;
     }
 
     /**
-     * Return an existing Tag object from $api->tags[] having its member name set to $name.
-     * Create, add to $api->tags[] and return this new Tag object and set the property if none found.
-     *
-     * @see OA\OpenApi::$tags
-     * @see OA\Tag::$name
+     * The operation of a path and an HTTP method.
      */
-    public static function getTag(OA\OpenApi $api, string $name): OA\Tag
+    public static function getOperation(Specification $specification, string $path, string $method): OA\Operation
     {
-        // Tags ar not considered indexed, so we cannot use getIndexedCollectionItem directly
-        // because we need to specify that the search should use the "name" property.
-        $key = self::searchIndexedCollectionItem(
-            \is_array($api->tags) ? $api->tags : [],
-            'name',
-            $name
-        );
+        $method = strtolower($method);
 
-        if (false === $key) {
-            $key = self::createCollectionItem($api, 'tags', OA\Tag::class, ['name' => $name]);
-        }
-
-        return $api->tags[$key];
-    }
-
-    /**
-     * Return an existing Schema object from $api->components->schemas[] having its member schema set to $schema.
-     * Create, add to $api->components->schemas[] and return this new Schema object and set the property if none found.
-     *
-     * @see OA\Schema::$schema
-     * @see OA\Components::$schemas
-     */
-    public static function getSchema(OA\OpenApi $api, string $schema): OA\Schema
-    {
-        if (!$api->components instanceof OA\Components) {
-            $api->components = new OA\Components(['_context' => self::createWeakContext($api->_context ?? null)]);
-        }
-
-        return self::getIndexedCollectionItem($api->components, OA\Schema::class, $schema);
-    }
-
-    /**
-     * Return an existing Property object from $schema->properties[]
-     * having its member property set to $property.
-     *
-     * Create, add to $schema->properties[] and return this new Property object
-     * and set the property if none found.
-     *
-     * @see OA\Schema::$properties
-     * @see OA\Property::$property
-     */
-    public static function getProperty(OA\Schema $schema, string $property): OA\Property
-    {
-        return self::getIndexedCollectionItem($schema, OA\Property::class, $property);
-    }
-
-    /**
-     * Return an existing Operation from $path->{$method}
-     * or create, set $path->{$method} and return this new Operation object.
-     *
-     * @see OA\PathItem::$post
-     * @see OA\PathItem::$put
-     * @see OA\PathItem::$patch
-     * @see OA\PathItem::$delete
-     * @see OA\PathItem::$options
-     * @see OA\PathItem::$head
-     * @see OA\PathItem::$get
-     */
-    public static function getOperation(OA\PathItem $path, string $method): OA\Operation
-    {
-        $class = array_keys($path::$_nested, strtolower($method), true)[0];
-
-        if (!is_a($class, OA\Operation::class, true)) {
-            throw new \InvalidArgumentException('Invalid operation class provided.');
-        }
-
-        return self::getChild($path, $class, ['path' => $path->path]);
-    }
-
-    /**
-     * Return an existing Parameter object from $operation->parameters[]
-     * having its members name set to $name and in set to $in.
-     *
-     * Create, add to $operation->parameters[] and return
-     * this new Parameter object and set its members if none found.
-     *
-     * @see OA\Operation::$parameters
-     * @see OA\Parameter::$name
-     * @see OA\Parameter::$in
-     *
-     * @param string $name
-     * @param string $in
-     */
-    public static function getOperationParameter(OA\Operation $operation, $name, $in): OA\Parameter
-    {
-        return self::getCollectionItem($operation, OA\Parameter::class, ['name' => $name, 'in' => $in]);
-    }
-
-    /**
-     * Return an existing nested Annotation from $parent->{$property} if exists.
-     * Create, add to $parent->{$property} and set its members to $properties otherwise.
-     *
-     * $property is determined from $parent::$_nested[$class]
-     * it is expected to be a string nested property.
-     *
-     * @template T of OA\AbstractAnnotation
-     *
-     * @param class-string<T>      $class
-     * @param array<string, mixed> $properties
-     *
-     * @return T
-     *
-     * @see OA\AbstractAnnotation::$_nested
-     */
-    public static function getChild(OA\AbstractAnnotation $parent, string $class, array $properties = []): OA\AbstractAnnotation
-    {
-        $nested = $parent::$_nested;
-        $property = $nested[$class];
-
-        if (null === $parent->{$property} || Generator::UNDEFINED === $parent->{$property}) {
-            $parent->{$property} = self::createChild($parent, $class, $properties);
-        }
-
-        return $parent->{$property};
-    }
-
-    /**
-     * Return an existing nested Annotation from $parent->{$collection}[]
-     * having all $properties set to the respective values.
-     *
-     * Create, add to $parent->{$collection}[] and set its members
-     * to $properties otherwise.
-     *
-     * $collection is determined from $parent::$_nested[$class]
-     * it is expected to be a single value array nested Annotation.
-     *
-     * @template T of OA\AbstractAnnotation
-     *
-     * @param class-string<T>      $class
-     * @param array<string, mixed> $properties
-     *
-     * @return T
-     *
-     * @see OA\AbstractAnnotation::$_nested
-     */
-    public static function getCollectionItem(OA\AbstractAnnotation $parent, string $class, array $properties = []): OA\AbstractAnnotation
-    {
-        $key = null;
-        $nested = $parent::$_nested;
-        $collection = $nested[$class][0];
-
-        if ([] !== $properties) {
-            $key = self::searchCollectionItem(
-                $parent->{$collection} && Generator::UNDEFINED !== $parent->{$collection} ? $parent->{$collection} : [],
-                $properties
-            );
-        }
-        if (null === $key) {
-            $key = self::createCollectionItem($parent, $collection, $class, $properties);
-        }
-
-        return $parent->{$collection}[$key];
-    }
-
-    /**
-     * Return an existing nested Annotation from $parent->{$collection}[]
-     * having its mapped $property set to $value.
-     *
-     * Create, add to $parent->{$collection}[] and set its member $property to $value otherwise.
-     *
-     * $collection is determined from $parent::$_nested[$class]
-     * it is expected to be a double value array nested Annotation
-     * with the second value being the mapping index $property.
-     *
-     * @template T of OA\AbstractAnnotation
-     *
-     * @param class-string<T> $class
-     * @param mixed           $value The value to set
-     *
-     * @return T
-     *
-     * @see OA\AbstractAnnotation::$_nested
-     */
-    public static function getIndexedCollectionItem(OA\AbstractAnnotation $parent, string $class, mixed $value): OA\AbstractAnnotation
-    {
-        $nested = $parent::$_nested;
-        [$collection, $property] = $nested[$class];
-
-        $key = self::searchIndexedCollectionItem(
-            $parent->{$collection} && Generator::UNDEFINED !== $parent->{$collection} ? $parent->{$collection} : [],
-            $property,
-            $value
-        );
-
-        if (false === $key) {
-            $key = self::createCollectionItem($parent, $collection, $class, [$property => $value]);
-        }
-
-        return $parent->{$collection}[$key];
-    }
-
-    /**
-     * Search for an Annotation within $collection that has all members set
-     * to the respective values in the associative array $properties.
-     *
-     * @param mixed[] $properties
-     * @param mixed[] $collection
-     *
-     * @return int|string|null
-     */
-    public static function searchCollectionItem(array $collection, array $properties)
-    {
-        foreach ($collection as $i => $child) {
-            foreach ($properties as $k => $prop) {
-                if ($child->{$k} !== $prop) {
-                    continue 2;
-                }
-            }
-
-            return $i;
-        }
-
-        return null;
-    }
-
-    /**
-     * Search for an Annotation within the $collection that has its member $index set to $value.
-     *
-     * @param OA\AbstractAnnotation[] $collection
-     * @param mixed                   $value      The value to search for
-     *
-     * @return false|int|string
-     */
-    public static function searchIndexedCollectionItem(array $collection, string $member, mixed $value)
-    {
-        foreach ($collection as $i => $child) {
-            if ($child->{$member} === $value) {
-                return $i;
+        foreach ($specification->operations as $operation) {
+            if ($operation->path === $path && $operation->method === $method) {
+                return $operation;
             }
         }
 
-        return false;
+        return $specification->operations[] = new OA\Operation(path: $path, method: $method);
     }
 
     /**
-     * Create a new Object of $class with members $properties within $parent->{$collection}[]
-     * and return the created index.
+     * The operations already described for a path.
      *
-     * @template T of OA\AbstractAnnotation
-     *
-     * @param class-string<T>      $class
-     * @param array<string, mixed> $properties
+     * @return list<OA\Operation>
      */
-    public static function createCollectionItem(OA\AbstractAnnotation $parent, string $collection, string $class, array $properties = []): int
+    public static function getOperations(Specification $specification, string $path): array
     {
-        if (Generator::UNDEFINED === $parent->{$collection}) {
-            $parent->{$collection} = [];
-        }
-
-        $key = \count($parent->{$collection} ?? []);
-        $parent->{$collection}[$key] = self::createChild($parent, $class, $properties);
-
-        return $key;
+        return array_values(array_filter(
+            $specification->operations,
+            static fn (OA\Operation $operation): bool => $operation->path === $path,
+        ));
     }
 
     /**
-     * Create a new Object of $class with members $properties and set the context parent to be $parent.
-     *
-     * @template T of OA\AbstractAnnotation
-     *
-     * @param class-string<T>      $class
-     * @param array<string, mixed> $properties
-     *
-     * @return T
-     *
-     * @throws \InvalidArgumentException at an attempt to pass in properties that are found in $parent::$_nested
+     * The path item of a path (its fields shared by all its operations).
      */
-    public static function createChild(OA\AbstractAnnotation $parent, string $class, array $properties = []): OA\AbstractAnnotation
+    public static function getPathItem(Specification $specification, string $path): OA\PathItem
     {
-        $nesting = self::getNestingIndexes($class);
-
-        foreach ($nesting as $childClass => $property) {
-            // Check if a nested property is defined
-            if (!\in_array($property, array_keys($properties), true)) {
-                continue;
-            }
-
-            $propertyMapping = $class::$_nested[$childClass];
-
-            // Single class value
-            if (\is_string($propertyMapping)) {
-                if (!is_a($properties[$propertyMapping], $childClass, true)) {
-                    throw new \InvalidArgumentException('Nesting attribute properties is not supported, only nest classes.');
-                }
-
-                continue;
-            }
-
-            foreach ($properties[$propertyMapping[0]] as $childProperty) {
-                if (!is_a($childProperty, $childClass, true)) {
-                    throw new \InvalidArgumentException('Nesting attribute properties is not supported, only nest classes.');
-                }
+        foreach ($specification->pathItems as $pathItem) {
+            if ($pathItem->path === $path) {
+                return $pathItem;
             }
         }
 
-        return new $class(
-            array_merge($properties, ['_context' => self::createContext(['nested' => $parent], $parent->_context)])
-        );
+        $pathItem = new OA\PathItem();
+        $pathItem->path = $path;
+
+        return $specification->pathItems[] = $pathItem;
     }
 
-    /**
-     * Create a new Context with members $properties and parent context $parent.
-     *
-     * @param array<string, mixed> $properties
-     *
-     * @see Context
-     */
-    public static function createContext(array $properties = [], ?Context $parent = null): Context
+    public static function getTag(Specification $specification, string $name): OA\Tag
     {
-        return new Context($properties, $parent);
-    }
-
-    /**
-     * Create a new Context by copying the properties of the parent, but without a reference to the parent.
-     *
-     * @param array<string, mixed> $additionalProperties
-     *
-     * @see Context
-     */
-    public static function createWeakContext(?Context $parent = null, array $additionalProperties = []): Context
-    {
-        $propsToCopy = [
-            'version',
-            'line',
-            'character',
-            'namespace',
-            'class',
-            'interface',
-            'trait',
-            'method',
-            'property',
-            'logger',
-        ];
-        $filteredProps = [];
-        foreach ($propsToCopy as $prop) {
-            $value = $parent->{$prop} ?? null;
-            if (null === $value) {
-                continue;
+        foreach ($specification->tags as $tag) {
+            if ($tag->name === $name) {
+                return $tag;
             }
-
-            $filteredProps[$prop] = $value;
         }
 
-        return new Context(array_merge($filteredProps, $additionalProperties));
+        return $specification->tags[] = new OA\Tag(name: $name);
     }
 
-    /**
-     * Merge $from into $annotation. $overwrite is only used for leaf scalar values.
-     *
-     * The main purpose is to create a Swagger Object from array config values
-     * in the structure of a json serialized Swagger object.
-     *
-     * @param array<mixed>|\ArrayObject|OA\AbstractAnnotation $from
-     */
-    public static function merge(OA\AbstractAnnotation $annotation, $from, bool $overwrite = false): void
+    public static function hasSchema(Specification $specification, string $name): bool
     {
-        if (\is_array($from)) {
-            self::mergeFromArray($annotation, $from, $overwrite);
-        } elseif (is_a($from, OA\AbstractAnnotation::class)) {
-            /* @var OA\AbstractAnnotation $from */
-            self::mergeFromArray($annotation, json_decode(json_encode($from), true), $overwrite);
-        } elseif (is_a($from, \ArrayObject::class)) {
-            /* @var \ArrayObject $from */
-            self::mergeFromArray($annotation, $from->getArrayCopy(), $overwrite);
-        }
+        return null !== self::findSchema($specification, $name);
     }
 
     /**
-     * Get assigned property name for property schema.
+     * The component schema of the given name.
+     */
+    public static function getSchema(Specification $specification, string $name): OA\Schema
+    {
+        return self::findSchema($specification, $name) ?? ($specification->schemas[] = new OA\Schema(component: $name));
+    }
+
+    public static function getSecurityScheme(Specification $specification, string $name): OA\Security\Scheme
+    {
+        foreach ($specification->securitySchemes as $scheme) {
+            if ($scheme->component === $name) {
+                return $scheme;
+            }
+        }
+
+        return $specification->securitySchemes[] = new OA\Security\Scheme(component: $name);
+    }
+
+    /**
+     * The property of a schema.
+     */
+    public static function getProperty(OA\Schema $schema, string $name): OA\Property
+    {
+        foreach ($schema->properties ?? [] as $property) {
+            if ($property->property === $name) {
+                return $property;
+            }
+        }
+
+        $property = new OA\Property(property: $name, schema: new OA\Schema());
+        $schema->properties ??= [];
+        $schema->properties[] = $property;
+
+        return $property;
+    }
+
+    /**
+     * The schema of the property of a schema; what property and type describers describe.
+     */
+    public static function getPropertySchema(OA\Schema $schema, string $name): OA\Schema
+    {
+        $property = self::getProperty($schema, $name);
+
+        return $property->schema ??= new OA\Schema();
+    }
+
+    /**
+     * The name of the property holding the given schema, if any.
      */
     public static function getSchemaPropertyName(OA\Schema $schema, OA\Schema $property): ?string
     {
-        if (Generator::UNDEFINED === $schema->properties) {
-            return null;
-        }
-
-        foreach ($schema->properties as $schemaProperty) {
-            if ($schemaProperty === $property) {
-                return Generator::UNDEFINED !== $schemaProperty->property ? $schemaProperty->property : null;
+        foreach ($schema->properties ?? [] as $schemaProperty) {
+            if ($schemaProperty->schema === $property) {
+                return $schemaProperty->property;
             }
         }
 
         return null;
     }
 
-    /**
-     * @param array<string, mixed> $properties
-     */
-    private static function mergeFromArray(OA\AbstractAnnotation $annotation, array $properties, bool $overwrite): void
+    public static function getOperationParameter(OA\Operation $operation, string $name, string $in): OA\Parameter
     {
-        $done = [];
-
-        $defaults = get_class_vars($annotation::class);
-
-        foreach ($annotation::$_nested as $className => $propertyName) {
-            if (\is_string($propertyName)) {
-                if (\array_key_exists($propertyName, $properties)) {
-                    if (!\is_bool($properties[$propertyName])) {
-                        self::mergeChild($annotation, $className, $properties[$propertyName], $overwrite);
-                    } elseif ($overwrite || $annotation->{$propertyName} === $defaults[$propertyName]) {
-                        // Support for boolean values (for instance for additionalProperties)
-                        $annotation->{$propertyName} = $properties[$propertyName];
-                    }
-                    $done[] = $propertyName;
-                }
-            } elseif (\array_key_exists($propertyName[0], $properties)) {
-                $collection = $propertyName[0];
-                $property = $propertyName[1] ?? null;
-                self::mergeCollection($annotation, $className, $property, $properties[$collection], $overwrite);
-                $done[] = $collection;
+        foreach ($operation->parameters ?? [] as $parameter) {
+            if ($parameter->name === $name && $parameter->in === $in) {
+                return $parameter;
             }
         }
 
-        foreach ($annotation::$_types as $propertyName => $type) {
-            if (\array_key_exists($propertyName, $properties)) {
-                self::mergeTyped($annotation, $propertyName, $type, $properties, $defaults, $overwrite);
-                $done[] = $propertyName;
+        $parameter = new OA\Parameter(name: $name, in: $in);
+        $operation->parameters ??= [];
+        $operation->parameters[] = $parameter;
+
+        return $parameter;
+    }
+
+    public static function getResponse(OA\Operation $operation, string|int $code): OA\Response
+    {
+        foreach ($operation->responses ?? [] as $response) {
+            if ((string) $response->response === (string) $code) {
+                return $response;
             }
         }
 
-        foreach ($properties as $propertyName => $value) {
-            if (str_starts_with($propertyName, 'x-')) {
-                $propertyName = substr($propertyName, 2);
+        $response = new OA\Response(response: $code);
+        $operation->responses ??= [];
+        $operation->responses[] = $response;
 
-                if (Generator::isDefault($annotation->x)) {
-                    $annotation->x = [];
-                }
+        return $response;
+    }
 
-                $annotation->x = [$propertyName => $value] + $annotation->x;
+    public static function getRequestBody(OA\Operation $operation): OA\RequestBody
+    {
+        return $operation->requestBody ??= new OA\RequestBody();
+    }
 
-                continue;
-            }
-
-            if ('$ref' === $propertyName) {
-                $propertyName = 'ref';
-            }
-
-            if (\array_key_exists($propertyName, $defaults) && !\in_array($propertyName, $done, true)) {
-                self::mergeProperty($annotation, $propertyName, $value, $defaults[$propertyName], $overwrite);
+    public static function getMediaType(OA\Response|OA\RequestBody|OA\Parameter|OA\Header $parent, string $mediaType): OA\MediaType
+    {
+        foreach ($parent->content ?? [] as $content) {
+            if ($content->mediaType === $mediaType) {
+                return $content;
             }
         }
+
+        $content = new OA\MediaType(mediaType: $mediaType);
+        $parent->content ??= [];
+        $parent->content[] = $content;
+
+        return $content;
     }
 
     /**
-     * @template T of OA\AbstractAnnotation
+     * Sets a field when it is still unset.
+     */
+    public static function modifyAnnotationValue(AttributeInterface $attribute, string $field, mixed $value): void
+    {
+        if (!self::isDefault($attribute->{$field})) {
+            return;
+        }
+
+        $attribute->{$field} = $value;
+    }
+
+    /**
+     * Merges an OpenAPI array, or another attribute of the same kind, into an attribute.
      *
-     * @param class-string<T> $className
-     * @param mixed           $value     The value of the property
-     */
-    private static function mergeChild(OA\AbstractAnnotation $annotation, string $className, mixed $value, bool $overwrite): void
-    {
-        self::merge(self::getChild($annotation, $className), $value, $overwrite);
-    }
-
-    /**
-     * @template T of OA\AbstractAnnotation
+     * Without `$overwrite`, only unset fields are set; with it, set fields are replaced. Keyed lists
+     * (properties, parameters, responses, content, tags, ...) are merged item by item, lists of
+     * scalars are merged into a list of unique values, other lists are appended to.
      *
-     * @param class-string<T>           $className
-     * @param array<mixed>|\ArrayObject $items
+     * @param array<mixed>|\ArrayObject<array-key, mixed>|AttributeInterface $from
      */
-    private static function mergeCollection(OA\AbstractAnnotation $annotation, string $className, ?string $property, $items, bool $overwrite): void
+    public static function merge(AttributeInterface $attribute, array|\ArrayObject|AttributeInterface $from, bool $overwrite = false): void
     {
-        if (null !== $property) {
-            foreach ($items as $prop => $value) {
-                $child = self::getIndexedCollectionItem($annotation, $className, (string) $prop);
-                self::merge($child, $value);
-            }
-        } else {
-            $nesting = self::getNestingIndexes($className);
-            foreach ($items as $props) {
-                $create = [];
-                $merge = [];
-                foreach ($props as $k => $v) {
-                    if (\in_array($k, $nesting, true)) {
-                        $merge[$k] = $v;
-                    } else {
-                        $create[$k] = $v;
-                    }
-                }
-                self::merge(self::getCollectionItem($annotation, $className, $create), $merge, $overwrite);
-            }
+        if ($from instanceof \ArrayObject) {
+            $from = $from->getArrayCopy();
         }
-    }
 
-    /**
-     * @param array<string, mixed> $properties
-     * @param array<string, mixed> $defaults
-     * @param string|array<string> $type
-     */
-    private static function mergeTyped(OA\AbstractAnnotation $annotation, string $propertyName, $type, array $properties, array $defaults, bool $overwrite): void
-    {
-        if (\is_string($type) && str_starts_with($type, '[')) {
-            $innerType = substr($type, 1, -1);
-
-            if (!$annotation->{$propertyName} || Generator::UNDEFINED === $annotation->{$propertyName}) {
-                $annotation->{$propertyName} = [];
-            }
-
-            if (!class_exists($innerType)) {
-                /* type is declared as array in @see OA\AbstractAnnotation::$_types */
-                $annotation->{$propertyName} = array_unique(array_merge(
-                    $annotation->{$propertyName},
-                    $properties[$propertyName]
-                ));
+        if (\is_array($from)) {
+            if ($attribute instanceof OA\Property) {
+                $attribute->schema ??= new OA\Schema();
+                self::merge($attribute->schema, $from, $overwrite);
 
                 return;
             }
 
-            // $type == [Schema] for instance
-            foreach ($properties[$propertyName] as $child) {
-                $annotation->{$propertyName}[] = $annot = self::createChild($annotation, $innerType, []);
-                self::merge($annot, $child, $overwrite);
+            if (!$attribute instanceof OA\AbstractAttribute) {
+                throw new \InvalidArgumentException(\sprintf('Merging an array into "%s" is not supported.', $attribute::class));
             }
-        } else {
-            self::mergeProperty($annotation, $propertyName, $properties[$propertyName], $defaults[$propertyName], $overwrite);
+
+            $from = self::getParser()->parseAttribute($attribute::class, self::normalize($from));
+        }
+
+        self::mergeAttribute($attribute, $from, $overwrite);
+    }
+
+    /**
+     * Merges a whole OpenAPI document (as an array) into a specification.
+     *
+     * @param array<mixed>|\ArrayObject<array-key, mixed> $document
+     */
+    public static function mergeDocument(Specification $specification, array|\ArrayObject $document, bool $overwrite = false): void
+    {
+        if ($document instanceof \ArrayObject) {
+            $document = $document->getArrayCopy();
+        }
+
+        $parsed = self::getParser()->parse(self::normalize($document));
+
+        self::mergeAttribute($specification->openapi, $parsed->openapi, $overwrite);
+
+        if (null !== $parsed->info) {
+            if (null === $specification->info) {
+                $specification->info = $parsed->info;
+            } else {
+                self::mergeAttribute($specification->info, $parsed->info, $overwrite);
+            }
+        }
+
+        $specification->servers = self::mergeList($specification->servers, $parsed->servers, $overwrite);
+        $specification->tags = self::mergeList($specification->tags, $parsed->tags, $overwrite);
+
+        foreach ($parsed->externalDocs as $externalDocs) {
+            if ([] === $specification->externalDocs) {
+                $specification->externalDocs[] = $externalDocs;
+            } else {
+                self::mergeAttribute($specification->externalDocs[0], $externalDocs, $overwrite);
+            }
+        }
+
+        foreach ($parsed->operations as $operation) {
+            if (null === $operation->path || null === $operation->method) {
+                $specification->operations[] = $operation;
+
+                continue;
+            }
+
+            self::mergeAttribute(self::getOperation($specification, $operation->path, $operation->method), $operation, $overwrite);
+        }
+
+        foreach ($parsed->pathItems as $pathItem) {
+            if (null === $pathItem->path) {
+                $specification->pathItems[] = $pathItem;
+
+                continue;
+            }
+
+            self::mergeAttribute(self::getPathItem($specification, $pathItem->path), $pathItem, $overwrite);
+        }
+
+        foreach (['schemas', 'responses', 'parameters', 'requestBodies', 'headers', 'securitySchemes', 'links', 'examples', 'mediaTypes', 'callbacks'] as $bucket) {
+            foreach ($parsed->{$bucket} as $component) {
+                $existing = null;
+                foreach ($specification->{$bucket} as $candidate) {
+                    if (null !== $component->component && $candidate->component === $component->component) {
+                        $existing = $candidate;
+
+                        break;
+                    }
+                }
+
+                if (null === $existing) {
+                    $specification->{$bucket}[] = $component;
+                } else {
+                    self::mergeAttribute($existing, $component, $overwrite);
+                }
+            }
+        }
+
+        $specification->componentsX = $overwrite
+            ? [...$specification->componentsX, ...$parsed->componentsX]
+            : [...$parsed->componentsX, ...$specification->componentsX];
+    }
+
+    /**
+     * Merges an attribute into another one of the same kind.
+     */
+    public static function mergeAttribute(AttributeInterface $attribute, AttributeInterface $from, bool $overwrite = false): void
+    {
+        foreach (self::publicFields($from) as $field => $value) {
+            if (!property_exists($attribute, $field) || self::isUnset($from, $field, $value)) {
+                continue;
+            }
+
+            $current = $attribute->{$field};
+
+            if (self::isUnset($attribute, $field, $current) || ([] === $current && [] !== $value)) {
+                $attribute->{$field} = $value;
+
+                continue;
+            }
+
+            if ([] === $value) {
+                continue;
+            }
+
+            if ($current instanceof AttributeInterface && $value instanceof AttributeInterface && $current::class === $value::class) {
+                self::mergeAttribute($current, $value, $overwrite);
+
+                continue;
+            }
+
+            if (\is_array($current) && \is_array($value)) {
+                $attribute->{$field} = self::mergeArray($field, $current, $value, $overwrite);
+
+                continue;
+            }
+
+            if ($overwrite) {
+                $attribute->{$field} = $value;
+            }
         }
     }
 
     /**
-     * @param mixed $value   The new value of the property
-     * @param mixed $default The default value of the property
+     * Whether the field of an attribute holds its default value: `Undefined::UNDEFINED` for the fields
+     * that take an explicit `null` (`default`, `example`, ...), `null` for the others.
      */
-    private static function mergeProperty(OA\AbstractAnnotation $annotation, string $propertyName, $value, $default, bool $overwrite): void
+    private static function isUnset(AttributeInterface $attribute, string $field, mixed $value): bool
     {
-        if (true === $overwrite || $default === $annotation->{$propertyName}) {
-            $annotation->{$propertyName} = $value;
+        if (Undefined::UNDEFINED === $value) {
+            return true;
         }
+
+        return null === $value && Undefined::UNDEFINED !== self::fieldDefault($attribute::class, $field);
+    }
+
+    private static function fieldDefault(string $class, string $field): mixed
+    {
+        static $defaults = [];
+
+        if (!isset($defaults[$class])) {
+            $defaults[$class] = [];
+            $reflection = new \ReflectionClass($class);
+            foreach ($reflection->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+                if ($property->hasDefaultValue()) {
+                    $defaults[$class][$property->getName()] = $property->getDefaultValue();
+                }
+            }
+            foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+                if ($parameter->isPromoted() && $parameter->isDefaultValueAvailable()) {
+                    $defaults[$class][$parameter->getName()] = $parameter->getDefaultValue();
+                }
+            }
+        }
+
+        return $defaults[$class][$field] ?? null;
     }
 
     /**
-     * @template T of OA\AbstractAnnotation
-     *
-     * @param class-string<T> $class
-     *
-     * @return array<class-string<OA\AbstractAnnotation>, string|array<string>>
+     * A string identifying the content of an attribute: two attributes with the same fields have the same fingerprint.
      */
-    private static function getNestingIndexes(string $class): array
+    public static function fingerprint(AttributeInterface $attribute): string
     {
-        return array_map(static function ($property) {
-            return \is_array($property) ? $property[0] : $property;
-        }, $class::$_nested);
+        return json_encode(self::toArray($attribute), \JSON_THROW_ON_ERROR);
     }
 
     /**
-     * Helper method to modify an annotation value only if its value has not yet been set.
-     *
-     * @param mixed $value The new value to set
+     * @return array<string, mixed>
      */
-    public static function modifyAnnotationValue(OA\AbstractAnnotation $parameter, string $property, $value): void
+    private static function toArray(AttributeInterface $attribute): array
     {
-        if (!Generator::isDefault($parameter->{$property})) {
-            return;
+        $data = ['@' => $attribute::class];
+        foreach (self::publicFields($attribute) as $field => $value) {
+            if (self::isDefault($value) || [] === $value) {
+                continue;
+            }
+
+            $data[$field] = self::valueToArray($value);
         }
 
-        $parameter->{$property} = $value;
+        return $data;
+    }
+
+    private static function valueToArray(mixed $value): mixed
+    {
+        if ($value instanceof AttributeInterface) {
+            return self::toArray($value);
+        }
+
+        if (\is_array($value)) {
+            return array_map(self::valueToArray(...), $value);
+        }
+
+        if ($value instanceof \UnitEnum) {
+            return $value::class.'::'.$value->name;
+        }
+
+        return \is_object($value) ? $value::class : $value;
+    }
+
+    /**
+     * Turns the JSON-ish array of a configuration (which may hold objects or `\ArrayObject`s) into plain arrays.
+     *
+     * @param array<mixed> $data
+     *
+     * @return array<mixed>
+     */
+    private static function normalize(array $data): array
+    {
+        foreach ($data as $key => $value) {
+            if ($value instanceof \ArrayObject) {
+                $value = $value->getArrayCopy();
+            } elseif ($value instanceof \stdClass) {
+                $value = (array) $value;
+            }
+
+            $data[$key] = \is_array($value) ? self::normalize($value) : $value;
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param array<mixed> $current
+     * @param array<mixed> $value
+     *
+     * @return array<mixed>
+     */
+    private static function mergeArray(string $field, array $current, array $value, bool $overwrite): array
+    {
+        if (array_is_list($current) && array_is_list($value)) {
+            if (self::isListOfAttributes($current) || self::isListOfAttributes($value)) {
+                return self::mergeList($current, $value, $overwrite);
+            }
+
+            if (self::isListOfScalars($current) && self::isListOfScalars($value)) {
+                return array_values(array_unique(array_merge($current, $value), \SORT_REGULAR));
+            }
+
+            return $overwrite ? $value : $current;
+        }
+
+        // maps (vendor extensions, scopes, ...)
+        if ('x' === $field) {
+            return $overwrite ? $value + $current : $current + $value;
+        }
+
+        return $overwrite ? array_replace($current, $value) : $current + $value;
+    }
+
+    /**
+     * Merges two lists of attributes, item by item for the items that can be told apart.
+     *
+     * @param list<mixed> $current
+     * @param list<mixed> $value
+     *
+     * @return list<mixed>
+     */
+    public static function mergeList(array $current, array $value, bool $overwrite = false): array
+    {
+        foreach ($value as $item) {
+            $key = $item instanceof AttributeInterface ? self::identity($item) : null;
+            if (null !== $key) {
+                foreach ($current as $existing) {
+                    if ($existing instanceof AttributeInterface && $existing::class === $item::class && self::identity($existing) === $key) {
+                        self::mergeAttribute($existing, $item, $overwrite);
+
+                        continue 2;
+                    }
+                }
+            }
+
+            $current[] = $item;
+        }
+
+        return $current;
+    }
+
+    /**
+     * What tells an attribute apart from its siblings in a list, if anything.
+     */
+    private static function identity(AttributeInterface $item): ?string
+    {
+        $key = match (true) {
+            $item instanceof OA\Property => $item->property,
+            $item instanceof OA\Parameter => null !== $item->ref ? '$ref:'.$item->getRefValue() : (null === $item->name ? null : $item->name.'|'.$item->in),
+            $item instanceof OA\Response => null === $item->response ? null : (string) $item->response,
+            $item instanceof OA\MediaType => $item->mediaType,
+            $item instanceof OA\Header => $item->header,
+            $item instanceof OA\Tag => $item->name,
+            $item instanceof OA\Server => $item->url,
+            $item instanceof OA\Example => $item->example,
+            $item instanceof OA\Link => $item->link,
+            $item instanceof OA\Encoding => $item->encoding,
+            $item instanceof OA\Flow => $item->flow,
+            $item instanceof OA\ServerVariable => $item->serverVariable,
+            default => null,
+        };
+
+        return \is_string($key) ? $key : null;
+    }
+
+    /**
+     * @param array<mixed> $list
+     */
+    private static function isListOfAttributes(array $list): bool
+    {
+        foreach ($list as $item) {
+            if (!$item instanceof AttributeInterface) {
+                return false;
+            }
+        }
+
+        return [] !== $list;
+    }
+
+    /**
+     * @param array<mixed> $list
+     */
+    private static function isListOfScalars(array $list): bool
+    {
+        foreach ($list as $item) {
+            if (null !== $item && !\is_scalar($item)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function publicFields(object $object): array
+    {
+        static $reader = null;
+        $reader ??= \Closure::bind(static fn (object $object): array => get_object_vars($object), null, null);
+
+        return $reader($object);
+    }
+
+    private static function findSchema(Specification $specification, string $name): ?OA\Schema
+    {
+        foreach ($specification->schemas as $schema) {
+            if ($schema->component === $name) {
+                return $schema;
+            }
+        }
+
+        return null;
+    }
+
+    private static function getParser(): ArrayParser
+    {
+        return self::$parser ??= new ArrayParser();
     }
 }

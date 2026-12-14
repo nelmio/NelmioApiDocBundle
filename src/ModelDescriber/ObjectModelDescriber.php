@@ -18,8 +18,8 @@ use Nelmio\ApiDocBundle\ModelDescriber\Annotations\AnnotationsReader;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\PropertyDescriber\PropertyDescriberInterface;
 use Nelmio\ApiDocBundle\TypeDescriber\TypeDescriberInterface;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Undefined;
 use Symfony\Component\PropertyInfo\PropertyInfoExtractorInterface;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
@@ -70,7 +70,6 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
         }
 
         $class = $type->getClassName();
-        $schema->_context->class = $class;
 
         $modelGroups = null !== $model->getGroups() ? array_filter($model->getGroups(), 'is_string') : null;
 
@@ -98,7 +97,7 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
             $attributesMetadata = $classMetadata->getAttributesMetadata();
         }
 
-        if ($mapping && Generator::UNDEFINED === $schema->discriminator) {
+        if ($mapping && null === $schema->discriminator) {
             $this->applyOpenApiDiscriminator(
                 $model,
                 $schema,
@@ -140,7 +139,7 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
                 $serializedName = $annotationsReader->getPropertyName($reflection, $serializedName);
             }
 
-            $property = Util::getProperty($schema, $serializedName);
+            $property = Util::getPropertySchema($schema, $serializedName);
 
             // Interpret additional options
             $groups = $model->getGroups();
@@ -152,11 +151,11 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
             }
 
             // If type manually defined
-            if (Generator::UNDEFINED !== $property->type
-                || Generator::UNDEFINED !== $property->ref
-                || Generator::UNDEFINED !== $property->oneOf
-                || Generator::UNDEFINED !== $property->anyOf
-                || Generator::UNDEFINED !== $property->allOf
+            if (null !== $property->type
+                || null !== $property->ref
+                || null !== $property->oneOf
+                || null !== $property->anyOf
+                || null !== $property->allOf
             ) {
                 continue;
             }
@@ -168,7 +167,7 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
             }
 
             if (null === $types) {
-                throw new \LogicException(\sprintf('The PropertyInfo component was not able to guess the type of %s::$%s. You may need to add a `@var` annotation or use `#[OA\Property(type="")]` to make its type explicit.', $class, $propertyName));
+                throw new \LogicException(\sprintf('The PropertyInfo component was not able to guess the type of %s::$%s. You may need to add a `@var` annotation or use `#[OA\Schema(type: "...")]` to make its type explicit.', $class, $propertyName));
             }
 
             $this->describeProperty($types, $model, $property, $propertyName, $propertyContext);
@@ -220,7 +219,7 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
             return;
         }
 
-        throw new \Exception(\sprintf('Type "%s" is not supported in %s::$%s. You may need to use the `#[OA\Property(type="")]` attribute to specify it manually.', \is_array($types) ? $types[0]->getBuiltinType() : $types, $model->getTypeInfo(), $propertyName));
+        throw new \Exception(\sprintf('Type "%s" is not supported in %s::$%s. You may need to use the `#[OA\Schema(type: "...")]` attribute to specify it manually.', \is_array($types) ? $types[0]->getBuiltinType() : $types, $model->getTypeInfo(), $propertyName));
     }
 
     /**
@@ -229,25 +228,35 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
      */
     private function markRequiredProperties(OA\Schema $schema): void
     {
-        if (Generator::isDefault($properties = $schema->properties)) {
+        if (null === $properties = $schema->properties) {
             return;
         }
 
         $newRequired = [];
         foreach ($properties as $property) {
+            if (null === $property->property) {
+                continue;
+            }
+
             if (\is_array($schema->required) && \in_array($property->property, $schema->required, true)) {
                 $newRequired[] = $property->property;
                 continue;
             }
 
-            if (true === $property->nullable || !Generator::isDefault($property->default)) {
+            // explicitly optional, with #[OA\Property(required: false)]
+            if (false === $property->required) {
+                continue;
+            }
+
+            $propertySchema = $property->schema;
+            if (null !== $propertySchema && (true === $propertySchema->nullable || Undefined::UNDEFINED !== $propertySchema->default)) {
                 continue;
             }
             $newRequired[] = $property->property;
         }
 
         if ([] !== $newRequired) {
-            $originalRequired = Generator::isDefault($schema->required) ? [] : $schema->required;
+            $originalRequired = $schema->required ?? [];
 
             $schema->required = array_values(array_unique(array_merge($newRequired, $originalRequired)));
         }

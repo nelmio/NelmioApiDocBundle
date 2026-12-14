@@ -11,9 +11,8 @@
 
 namespace Nelmio\ApiDocBundle\ModelDescriber\Annotations;
 
-use Nelmio\ApiDocBundle\Util\SetsContextTrait;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Undefined;
 
 /**
  * Read default values of a property from the function or property signature.
@@ -25,22 +24,20 @@ use OpenApi\Generator;
  */
 final class ReflectionReader
 {
-    use SetsContextTrait;
-
     private ?OA\Schema $schema = null;
 
     /**
-     * Update the given property and schema with defined Symfony constraints.
+     * Update the schema of a property with the default value of its declaration.
      *
      * @param \ReflectionProperty|\ReflectionMethod $reflection
      */
     public function updateProperty(
         $reflection,
-        OA\Property $property,
+        OA\Schema $property,
     ): void {
         // The default has been set by an Annotation or Attribute
         // We leave that as it is!
-        if (Generator::UNDEFINED !== $property->default) {
+        if (Undefined::UNDEFINED !== $property->default) {
             return;
         }
 
@@ -54,7 +51,7 @@ final class ReflectionReader
             }
 
             $methodDefault = $this->getDefaultFromMethodReflection($reflection);
-            if (Generator::UNDEFINED !== $methodDefault) {
+            if (Undefined::UNDEFINED !== $methodDefault) {
                 if (null === $methodDefault) {
                     $property->nullable = true;
 
@@ -68,8 +65,8 @@ final class ReflectionReader
 
         if ($reflection instanceof \ReflectionProperty) {
             $propertyDefault = $this->getDefaultFromPropertyReflection($reflection);
-            if (Generator::UNDEFINED !== $propertyDefault) {
-                if (Generator::UNDEFINED === $property->nullable && null === $propertyDefault) {
+            if (Undefined::UNDEFINED !== $propertyDefault) {
+                if (null === $property->nullable && null === $propertyDefault) {
                     $property->nullable = true;
 
                     return;
@@ -97,12 +94,12 @@ final class ReflectionReader
                 continue;
             }
 
-            if (!Generator::isDefault($property->default)) {
+            if (Undefined::UNDEFINED !== $property->default) {
                 continue;
             }
 
             $default = $parameter->getDefaultValue();
-            if (Generator::UNDEFINED === $property->nullable && null === $default) {
+            if (null === $property->nullable && null === $default) {
                 $property->nullable = true;
             }
 
@@ -121,21 +118,21 @@ final class ReflectionReader
     private function getDefaultFromMethodReflection(\ReflectionMethod $reflection)
     {
         if (!str_starts_with($reflection->name, 'set')) {
-            return Generator::UNDEFINED;
+            return Undefined::UNDEFINED;
         }
 
         if (1 !== $reflection->getNumberOfParameters()) {
-            return Generator::UNDEFINED;
+            return Undefined::UNDEFINED;
         }
 
         $param = $reflection->getParameters()[0];
 
         if (!$param->isDefaultValueAvailable()) {
-            return Generator::UNDEFINED;
+            return Undefined::UNDEFINED;
         }
 
         if (null === $param->getDefaultValue()) {
-            return Generator::UNDEFINED;
+            return Undefined::UNDEFINED;
         }
 
         return $param->getDefaultValue();
@@ -148,15 +145,15 @@ final class ReflectionReader
     {
         $propertyName = $reflection->name;
         if (!$reflection->getDeclaringClass()->hasProperty($propertyName)) {
-            return Generator::UNDEFINED;
+            return Undefined::UNDEFINED;
         }
 
         if (!$reflection->hasDefaultValue()) {
-            return Generator::UNDEFINED;
+            return Undefined::UNDEFINED;
         }
 
         if ($this->hasImplicitNullDefaultValue($reflection)) {
-            return Generator::UNDEFINED;
+            return Undefined::UNDEFINED;
         }
 
         return $reflection->getDefaultValue();

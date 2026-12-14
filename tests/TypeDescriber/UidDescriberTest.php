@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\TypeDescriber;
 
 use Nelmio\ApiDocBundle\TypeDescriber\UidDescriber;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\ObjectType;
@@ -75,7 +75,7 @@ class UidDescriberTest extends TestCase
      */
     public function testDescribe($type, string $expectedFormat): void
     {
-        $schema = new Schema([]);
+        $schema = new Schema();
 
         $this->describer->describe($type, $schema);
 

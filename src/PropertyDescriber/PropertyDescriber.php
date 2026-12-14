@@ -13,7 +13,7 @@ namespace Nelmio\ApiDocBundle\PropertyDescriber;
 
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\PropertyInfo\Type;
 use Symfony\Contracts\Service\ResetInterface;
 

@@ -16,8 +16,7 @@ use Nelmio\ApiDocBundle\TypeDescriber\IntegerDescriber;
 use Nelmio\ApiDocBundle\TypeDescriber\MixedDescriber;
 use Nelmio\ApiDocBundle\TypeDescriber\StringDescriber;
 use Nelmio\ApiDocBundle\TypeDescriber\TemplateDescriber;
-use OpenApi\Annotations\Schema;
-use OpenApi\Generator;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Type;
 
@@ -48,7 +47,7 @@ class TemplateDescriberTest extends TestCase
 
     public function testDescribeUsesTheResolvedTemplate(): void
     {
-        $schema = new Schema([]);
+        $schema = new Schema();
 
         $this->describer->describe(Type::template('T', Type::string()), $schema, [
             TemplateDescriber::TEMPLATES_KEY => ['T' => Type::int()],
@@ -59,7 +58,7 @@ class TemplateDescriberTest extends TestCase
 
     public function testDescribeFallsBackToTheBoundWithoutResolvedTemplates(): void
     {
-        $schema = new Schema([]);
+        $schema = new Schema();
 
         $this->describer->describe(Type::template('T', Type::string()), $schema);
 
@@ -68,7 +67,7 @@ class TemplateDescriberTest extends TestCase
 
     public function testDescribeFallsBackToTheBoundWhenTheTemplateIsNotResolved(): void
     {
-        $schema = new Schema([]);
+        $schema = new Schema();
 
         $this->describer->describe(Type::template('T', Type::string()), $schema, [
             TemplateDescriber::TEMPLATES_KEY => ['U' => Type::int()],
@@ -79,10 +78,10 @@ class TemplateDescriberTest extends TestCase
 
     public function testDescribeFallsBackToMixedForAnUnboundedTemplate(): void
     {
-        $schema = new Schema([]);
+        $schema = new Schema();
 
         $this->describer->describe(Type::template('T'), $schema);
 
-        self::assertSame(Generator::UNDEFINED, $schema->type);
+        self::assertNull($schema->type);
     }
 }

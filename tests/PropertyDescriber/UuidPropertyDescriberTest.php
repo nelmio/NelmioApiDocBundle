@@ -12,6 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\PropertyDescriber;
 
 use Nelmio\ApiDocBundle\PropertyDescriber\UuidPropertyDescriber;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\Uid\Ulid;
@@ -88,8 +89,8 @@ class UuidPropertyDescriberTest extends TestCase
         self::assertSame('ulid', $property->format);
     }
 
-    private function initProperty(): \OpenApi\Annotations\Property
+    private function initProperty(): Schema
     {
-        return new \OpenApi\Attributes\Property(); // union types, used in schema attribute require PHP >= 8.0.0
+        return new Schema();
     }
 }

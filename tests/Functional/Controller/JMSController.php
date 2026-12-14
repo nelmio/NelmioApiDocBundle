@@ -25,14 +25,14 @@ use Nelmio\ApiDocBundle\Tests\Functional\Entity\NestedGroup\JMSChatRoomUser;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\NestedGroup\JMSChatUser;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\NestedGroup\JMSPicture;
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\VirtualProperty;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route(host: 'api.example.com')]
 class JMSController
 {
     #[Route('/api/jms', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSUser::class)
@@ -42,7 +42,7 @@ class JMSController
     }
 
     #[Route('/api/yaml', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: VirtualProperty::class)
@@ -52,7 +52,7 @@ class JMSController
     }
 
     #[Route('/api/jms_complex', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(
@@ -65,7 +65,7 @@ class JMSController
     }
 
     #[Route('/api/jms_complex_dual', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(
@@ -78,7 +78,7 @@ class JMSController
     }
 
     #[Route('/api/jms_naming_strategy', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSNamingStrategyConstraints::class, groups: ['Default'])
@@ -88,7 +88,7 @@ class JMSController
     }
 
     #[Route('/api/jms_chat', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSChat::class, groups: ['Default', 'members' => ['mini']])
@@ -98,7 +98,7 @@ class JMSController
     }
 
     #[Route('/api/jms_picture', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSPicture::class, groups: ['mini'])
@@ -108,7 +108,7 @@ class JMSController
     }
 
     #[Route('/api/jms_mini_user', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSChatUser::class, groups: ['mini'])
@@ -118,7 +118,7 @@ class JMSController
     }
 
     #[Route('/api/jms_mini_user_nested', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSChatRoomUser::class, groups: ['mini', 'friend' => ['living' => ['Default']]])
@@ -128,7 +128,7 @@ class JMSController
     }
 
     #[Route('/api/jms_enum', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: Article81::class)
@@ -138,7 +138,7 @@ class JMSController
     }
 
     #[Route('/api/jms_discriminator_map', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSAbstractUser::class)
@@ -148,7 +148,7 @@ class JMSController
     }
 
     #[Route('/api/jms_enum_array', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSEnum::class)
@@ -158,7 +158,7 @@ class JMSController
     }
 
     #[Route('/api/jms_ignored_property', methods: ['GET'])]
-    #[OA\Response(
+    #[OAS\Response(
         response: 200,
         description: 'Success',
         content: new Model(type: JMSIgnoredProperty::class)

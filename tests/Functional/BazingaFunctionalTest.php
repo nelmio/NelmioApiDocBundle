@@ -86,8 +86,7 @@ class BazingaFunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-            'schema' => 'BazingaUser',
-        ], json_decode($this->getModel('BazingaUser')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('BazingaUser'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testWithGroup(): void
@@ -104,8 +103,7 @@ class BazingaFunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-            'schema' => 'BazingaUser_grouped',
-        ], json_decode($this->getModel('BazingaUser_grouped')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('BazingaUser_grouped'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testWithType(): void
@@ -128,8 +126,7 @@ class BazingaFunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-            'schema' => 'BazingaUserTyped',
-        ], json_decode($this->getModel('BazingaUserTyped')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('BazingaUserTyped'), \JSON_THROW_ON_ERROR), true));
     }
 
     /**

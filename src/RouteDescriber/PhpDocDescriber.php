@@ -11,8 +11,8 @@
 
 namespace Nelmio\ApiDocBundle\RouteDescriber;
 
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use Nelmio\ApiDocBundle\OpenApiPhp\Util;
+use OpenApi\Specification;
 use phpDocumentor\Reflection\DocBlockFactory;
 use phpDocumentor\Reflection\DocBlockFactoryInterface;
 use Symfony\Component\Routing\Route;
@@ -31,7 +31,7 @@ final class PhpDocDescriber implements RouteDescriberInterface
         $this->docBlockFactory = $docBlockFactory;
     }
 
-    public function describe(OA\OpenApi $api, Route $route, \ReflectionMethod $reflectionMethod): void
+    public function describe(Specification $specification, Route $route, \ReflectionMethod $reflectionMethod): void
     {
         $classDocBlock = null;
         $docBlock = null;
@@ -46,12 +46,12 @@ final class PhpDocDescriber implements RouteDescriberInterface
         } catch (\Exception) {
         }
 
-        foreach ($this->getOperations($api, $route) as $operation) {
+        foreach ($this->getOperations($specification, $route) as $operation) {
             if (null !== $docBlock) {
-                if (Generator::UNDEFINED === $operation->summary && '' !== $docBlock->getSummary()) {
+                if (Util::isDefault($operation->summary) && '' !== $docBlock->getSummary()) {
                     $operation->summary = $docBlock->getSummary();
                 }
-                if (Generator::UNDEFINED === $operation->description && '' !== (string) $docBlock->getDescription()) {
+                if (Util::isDefault($operation->description) && '' !== (string) $docBlock->getDescription()) {
                     $operation->description = (string) $docBlock->getDescription();
                 }
                 if ($docBlock->hasTag('deprecated')) {

@@ -11,24 +11,24 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\ModelDescriber\Fixtures;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 class ManualCompositions
 {
     public function __construct(
-        #[OA\Property(oneOf: [
-            new OA\Schema(title: 'title for int', type: 'integer'),
-            new OA\Schema(title: 'title for string', type: 'string'),
-        ])]
+        #[OAS\Property(schema: new OAS\Schema(oneOf: [
+            new OAS\Schema(title: 'title for int', type: 'integer'),
+            new OAS\Schema(title: 'title for string', type: 'string'),
+        ]))]
         public int|string $oneOf,
-        #[OA\Property(anyOf: [
-            new OA\Schema(type: 'integer', minimum: 1),
-            new OA\Schema(type: 'string', minLength: 1),
-        ])]
+        #[OAS\Property(schema: new OAS\Schema(anyOf: [
+            new OAS\Schema(type: 'integer', minimum: 1),
+            new OAS\Schema(type: 'string', minLength: 1),
+        ]))]
         public int|string $anyOf,
-        #[OA\Property(description: 'A referenced class', allOf: [
-            new OA\Schema(ref: '#/components/schemas/SomeRefClass'),
-        ])]
+        #[OAS\Property(schema: new OAS\Schema(description: 'A referenced class', allOf: [
+            new OAS\Schema(ref: '#/components/schemas/SomeRefClass'),
+        ]))]
         public SomeRefClass $allOf,
     ) {
     }

@@ -24,8 +24,8 @@ use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\ModelDescriber\Annotations\AnnotationsReader;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\Util\LegacyTypeConverter;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Undefined;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -105,7 +105,7 @@ class JMSModelDescriber implements ModelDescriberInterface, ModelRegistryAwareIn
         if (null !== $metadata->discriminatorFieldName
             && $className === $metadata->discriminatorBaseClass
             && [] !== $metadata->discriminatorMap
-            && Generator::UNDEFINED === $schema->discriminator) {
+            && null === $schema->discriminator) {
             $this->applyOpenApiDiscriminator(
                 $model,
                 $schema,
@@ -187,25 +187,30 @@ class JMSModelDescriber implements ModelDescriberInterface, ModelRegistryAwareIn
                 $name = $annotationsReader->getPropertyName($reflection, $name);
             }
 
-            $property = Util::getProperty($schema, $name);
+            $property = Util::getPropertySchema($schema, $name);
 
             foreach ($reflections as $reflection) {
                 $annotationsReader->updateProperty($reflection, $property, $groups);
             }
 
-            if (Generator::UNDEFINED !== $property->type || Generator::UNDEFINED !== $property->ref) {
+            if (null !== $property->type || null !== $property->ref) {
                 $context->popPropertyMetadata();
 
                 continue;
             }
 
-            if (Generator::UNDEFINED === $property->default && $item->hasDefault) {
+            if (Undefined::UNDEFINED === $property->default && $item->hasDefault) {
                 $property->default = $item->defaultValue;
             }
 
             if (null === $item->type) {
-                $key = Util::searchIndexedCollectionItem($schema->properties, 'property', $name);
-                unset($schema->properties[$key]);
+                $schema->properties = array_values(array_filter(
+                    $schema->properties ?? [],
+                    static fn (OA\Property $schemaProperty): bool => $schemaProperty->property !== $name,
+                ));
+                if ([] === $schema->properties) {
+                    $schema->properties = null;
+                }
                 $context->popPropertyMetadata();
 
                 continue;
@@ -306,7 +311,7 @@ class JMSModelDescriber implements ModelDescriberInterface, ModelRegistryAwareIn
             [$nestedType, $isHash] = $nestedTypeInfo;
             if ($isHash) {
                 $property->type = 'object';
-                $property->additionalProperties = Util::createChild($property, OA\AdditionalProperties::class);
+                $property->additionalProperties = new OA\Schema();
 
                 // this is a free form object (as nested array)
                 if ('array' === $nestedType['name'] && !isset($nestedType['params'][0])) {
@@ -322,7 +327,7 @@ class JMSModelDescriber implements ModelDescriberInterface, ModelRegistryAwareIn
             }
 
             $property->type = 'array';
-            $property->items = Util::createChild($property, OA\Items::class);
+            $property->items = new OA\Schema();
             $this->describeItem($nestedType, $property->items, $context, $serializationContext);
         } elseif ('array' === $type['name']) {
             $property->type = 'object';
@@ -368,21 +373,31 @@ class JMSModelDescriber implements ModelDescriberInterface, ModelRegistryAwareIn
             $model = new Model(LegacyTypeConverter::createType($type['name']), $groups, [], $serializationContext);
             $modelRef = $this->modelRegistry->register($model);
 
-            $customFields = (array) $property->jsonSerialize();
-            unset(
-                $customFields['property'],
-                $customFields['nullable'],
-            );
-            if ([] === $customFields) { // no custom fields
+            if (!$this->hasCustomFields($property)) {
                 $property->ref = $modelRef;
             } else {
-                $weakContext = Util::createWeakContext($property->_context);
-                $property->oneOf = [new OA\Schema(['ref' => $modelRef, '_context' => $weakContext])];
+                $property->oneOf = [new OA\Schema(ref: $modelRef)];
             }
 
             $this->contexts[$model->getHash()] = $context;
             $this->metadataStacks[$model->getHash()] = clone $context->getMetadataStack();
         }
+    }
+
+    /**
+     * Whether fields other than `nullable` are set on the schema of a property.
+     */
+    private function hasCustomFields(OA\Schema $property): bool
+    {
+        foreach (get_object_vars($property) as $field => $value) {
+            if ('nullable' === $field || Util::isDefault($value) || [] === $value) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     /**

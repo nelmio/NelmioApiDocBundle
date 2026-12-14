@@ -11,63 +11,48 @@
 
 namespace Nelmio\ApiDocBundle\Attribute;
 
-use OpenApi\Annotations\Parameter;
-use OpenApi\Attributes\Attachable;
-use OpenApi\Generator;
+use OpenApi\Spec\Schema\Ref;
 
-#[\Attribute(\Attribute::TARGET_METHOD)]
-final class Model extends Attachable
+/**
+ * A reference to the schema the bundle generates for a PHP class.
+ *
+ * It is a schema reference, so it goes wherever a schema goes:
+ *
+ * ```php
+ * #[OA\Response(response: 200, content: new Model(type: User::class, groups: ['read']))]
+ * #[OA\Property(property: 'author', schema: new Model(type: User::class))]
+ * #[OA\Parameter(name: 'filter', in: 'query', schema: new Model(type: Filter::class))]
+ * new OA\Schema(type: 'array', items: new Model(type: User::class))
+ * ```
+ *
+ * The bundle replaces it with a `$ref` to the registered component before the document is built.
+ */
+#[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_PROPERTY | \Attribute::TARGET_PARAMETER | \Attribute::IS_REPEATABLE)]
+final class Model extends Ref
 {
-    public static $_types = [
-        'type' => 'string',
-        'groups' => '[string]',
-        'options' => '[mixed]',
-        'name' => 'string',
-    ];
-
-    public static $_required = ['type'];
-
-    public static $_parents = [
-        Parameter::class,
-    ];
-
-    public string $type;
-
     /**
-     * @var string[]|null
-     */
-    public ?array $groups;
-
-    /**
-     * @var mixed[]
-     */
-    public array $options;
-
-    /**
-     * @var array<string, mixed>
-     */
-    public array $serializationContext;
-
-    /**
-     * @param mixed[]               $properties
-     * @param string[]              $groups
+     * @param string[]|null         $groups
      * @param mixed[]               $options
      * @param array<string, mixed>  $serializationContext
      * @param non-empty-string|null $name                 An optional custom name for the generated schema
      */
     public function __construct(
-        array $properties = [],
-        string $type = Generator::UNDEFINED,
-        ?array $groups = null,
-        array $options = [],
-        array $serializationContext = [],
-        public readonly ?string $name = null,
+        string $type,
+        public ?array $groups = null,
+        public array $options = [],
+        public array $serializationContext = [],
+        public ?string $name = null,
     ) {
-        parent::__construct($properties + [
-            'type' => $type,
-            'groups' => $groups,
-            'options' => $options,
-            'serializationContext' => $serializationContext,
-        ]);
+        parent::__construct(ref: $type);
+    }
+
+    /**
+     * The class (or type) the referenced schema describes.
+     */
+    public function getType(): string
+    {
+        \assert(\is_string($this->ref));
+
+        return $this->ref;
     }
 }

@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\ModelDescriber;
 
 use Nelmio\ApiDocBundle\Model\Model;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 
 class EnumModelDescriber implements ModelDescriberInterface

@@ -11,9 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\TypeDescriber;
 
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\TypeIdentifier;
@@ -30,7 +28,7 @@ final class ListDescriber implements TypeDescriberInterface, TypeDescriberAwareI
     public function describe(Type $type, Schema $schema, array $context = []): void
     {
         $schema->type = 'array';
-        $item = Util::getChild($schema, OA\Items::class);
+        $item = $schema->items ??= new Schema();
 
         $this->describer->describe($type->getCollectionValueType(), $item, $context);
     }

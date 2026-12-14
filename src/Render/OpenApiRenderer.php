@@ -11,8 +11,6 @@
 
 namespace Nelmio\ApiDocBundle\Render;
 
-use OpenApi\Annotations\OpenApi;
-
 /**
  * @internal
  */
@@ -21,7 +19,8 @@ interface OpenApiRenderer
     public function getFormat(): string;
 
     /**
+     * @param array<string, mixed> $spec    the OpenAPI document
      * @param array<string, mixed> $options
      */
-    public function render(OpenApi $spec, array $options = []): string;
+    public function render(array $spec, array $options = []): string;
 }

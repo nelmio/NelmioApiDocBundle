@@ -76,10 +76,10 @@ Customizing the documentation of the uploaded file can be done by adding the ``#
         #[OA\RequestBody(
             description: 'Describe the body',
             content: [
-                new OA\MediaType('multipart/form-data', new OA\Schema(
+                new OA\MediaType(mediaType: 'multipart/form-data', schema: new OA\Schema(
                     properties: [new OA\Property(
                         property: 'file',
-                        description: 'Describe the file'
+                        schema: new OA\Schema(description: 'Describe the file'),
                     )],
                 )),
             ],
@@ -113,7 +113,7 @@ Complete example
 
         use AppBundle\UserDTO;
         use AppBundle\UserQuery;
-        use OpenApi\Attributes as OA;
+        use OpenApi\Spec as OA;
         use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
         use Symfony\Component\HttpKernel\Attribute\MapQueryString;
         use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -169,10 +169,10 @@ Complete example
             #[OA\RequestBody(
                 description: 'Content of the profile picture upload request',
                 content: [
-                    new OA\MediaType('multipart/form-data', new OA\Schema(
+                    new OA\MediaType(mediaType: 'multipart/form-data', schema: new OA\Schema(
                         properties: [new OA\Property(
                             property: 'file',
-                            description: 'File containing the profile picture',
+                            schema: new OA\Schema(description: 'File containing the profile picture'),
                         )],
                     )),
                 ],

@@ -74,7 +74,7 @@ You can create a custom type describer for this ``Currency`` class like this:
 
     use App\ValueObject\Currency;
     use Nelmio\ApiDocBundle\TypeDescriber\StoppableTypeDescriberInterface;
-    use OpenApi\Annotations\Schema;
+    use OpenApi\Spec\Schema;
     use Symfony\Component\TypeInfo\Type;
     use Symfony\Component\TypeInfo\Type\ObjectType;
 
@@ -242,7 +242,7 @@ You can create a custom property describer for this ``Currency`` class like this
 
     use App\ValueObject\Currency;
     use Nelmio\ApiDocBundle\PropertyDescriber\PropertyDescriberInterface;
-    use OpenApi\Annotations\Schema;
+    use OpenApi\Spec\Schema;
     use Symfony\Component\PropertyInfo\Type;
 
     class CurrencyPropertyDescriber implements PropertyDescriberInterface

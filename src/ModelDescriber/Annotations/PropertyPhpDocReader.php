@@ -11,8 +11,8 @@
 
 namespace Nelmio\ApiDocBundle\ModelDescriber\Annotations;
 
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
+use OpenApi\Undefined;
 use phpDocumentor\Reflection\DocBlock\Tags\Var_;
 use phpDocumentor\Reflection\DocBlockFactory;
 use phpDocumentor\Reflection\DocBlockFactoryInterface;
@@ -36,11 +36,11 @@ class PropertyPhpDocReader
     }
 
     /**
-     * Update the Swagger information with information from the DocBlock comment.
+     * Update the schema of a property with information from the DocBlock comment.
      *
      * @param \ReflectionProperty|\ReflectionMethod $reflection
      */
-    public function updateProperty($reflection, OA\Property $property): void
+    public function updateProperty($reflection, OA\Schema $property): void
     {
         try {
             $docBlock = $this->docBlockFactory->create($reflection);
@@ -84,16 +84,16 @@ class PropertyPhpDocReader
             }
         }
 
-        if (Generator::UNDEFINED === $property->title && '' !== $title) {
+        if (null === $property->title && '' !== $title) {
             $property->title = $title;
         }
-        if (Generator::UNDEFINED === $property->description && '' !== $docBlock->getDescription()->render()) {
+        if (Undefined::UNDEFINED === $property->description && '' !== $docBlock->getDescription()->render()) {
             $property->description = $docBlock->getDescription()->render();
         }
-        if (Generator::UNDEFINED === $property->minimum && isset($min)) {
+        if (null === $property->minimum && isset($min)) {
             $property->minimum = $min;
         }
-        if (Generator::UNDEFINED === $property->maximum && isset($max)) {
+        if (null === $property->maximum && isset($max)) {
             $property->maximum = $max;
         }
     }

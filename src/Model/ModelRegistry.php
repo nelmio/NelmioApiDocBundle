@@ -15,7 +15,8 @@ use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\ModelDescriber\ModelDescriberInterface;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\Util\LegacyTypeConverter;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use Psr\Log\LoggerAwareTrait;
 use Psr\Log\NullLogger;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
@@ -60,7 +61,7 @@ final class ModelRegistry
      */
     private iterable $modelDescribers;
 
-    private OA\OpenApi $api;
+    private Specification $specification;
 
     /**
      * @param ModelDescriberInterface[]|iterable $modelDescribers
@@ -68,10 +69,10 @@ final class ModelRegistry
      *
      * @internal
      */
-    public function __construct($modelDescribers, OA\OpenApi $api, array $alternativeNames = [])
+    public function __construct($modelDescribers, Specification $specification, array $alternativeNames = [])
     {
         $this->modelDescribers = $modelDescribers;
-        $this->api = $api;
+        $this->specification = $specification;
         $this->logger = new NullLogger();
 
         foreach ($alternativeNames as $alternativeName => $criteria) {
@@ -102,13 +103,13 @@ final class ModelRegistry
             $schema = $this->describeSchema($model, null);
             // Only try to match schemas if we successfully got one
             if (null !== $schema) {
-                $schemaJson = json_encode($schema);
+                $schemaJson = Util::fingerprint($schema);
                 if (isset($this->schemaToModelMap[$identifier][$schemaJson])) {
                     $existingModel = $this->schemaToModelMap[$identifier][$schemaJson];
                     $newHash = $existingModel->getHash();
                     unset($this->names[$hash], $this->registeredModelNames[$name]);
 
-                    return OA\Components::SCHEMA_REF.$this->names[$newHash];
+                    return Util::SCHEMA_REF.$this->names[$newHash];
                 }
             }
         }
@@ -124,9 +125,9 @@ final class ModelRegistry
         }
 
         // Reserve the name
-        Util::getSchema($this->api, $this->names[$hash]);
+        Util::getSchema($this->specification, $this->names[$hash]);
 
-        return OA\Components::SCHEMA_REF.$this->names[$hash];
+        return Util::SCHEMA_REF.$this->names[$hash];
     }
 
     /**
@@ -144,9 +145,9 @@ final class ModelRegistry
             }
             if ($modelDescriber->supports($model)) {
                 if (null === $name) {
-                    $schema = new OA\Schema([]);
+                    $schema = new OA\Schema();
                 } else {
-                    $schema = Util::getSchema($this->api, $name);
+                    $schema = Util::getSchema($this->specification, $name);
                 }
                 $modelDescriber->describe($model, $schema);
 
@@ -207,10 +208,7 @@ final class ModelRegistry
     private function generateUniqueModelName(Model $model): string
     {
         $name = $base = $this->determineModelName($model);
-        $names = array_column(
-            $this->api->components instanceof OA\Components && \is_array($this->api->components->schemas) ? $this->api->components->schemas : [],
-            'schema'
-        );
+        $names = array_map(static fn (OA\Schema $schema): ?string => $schema->component, $this->specification->schemas);
         $i = 1;
         // register() creates the schema only after recursively describing nested models,
         // so a name already handed out to another model is not necessarily in $names yet.

@@ -30,14 +30,11 @@ A: You can configure ``schemas`` in the nelmio_api_doc configuration and then re
 .. code-block:: php
 
     // src/App/Controller/NelmioController.php
-    /**
-     * @OA\Response(
-     *     response=200,
-     *     description="List of image definitions",
-     *     @OA\JsonContent(
-     *       ref="#/components/schemas/NelmioImageList",
-     *     )
-     */
+    #[OA\Response(
+        response: 200,
+        description: 'List of image definitions',
+        content: new OA\MediaType\Json(ref: '#/components/schemas/NelmioImageList'),
+    )]
 
 Optional Path Parameters
 ------------------------
@@ -47,17 +44,12 @@ optional? The controller might look like this::
 
     /**
      * Get all user meta or metadata for a specific field.
-     *
-     * @Route("/{user}/meta/{metaName}",
-     *     methods={"GET"},
-     *     name="get_user_metadata"
-     * )
-     *
-     * @OA\Response(
-     *     response=200,
-     *     description="Json object with all user meta data or a json string with the value of the requested field"
-     * )
      */
+    #[Route('/{user}/meta/{metaName}', name: 'get_user_metadata', methods: ['GET'])]
+    #[OA\Response(
+        response: 200,
+        description: 'Json object with all user meta data or a json string with the value of the requested field',
+    )]
     public function getAction(string $user, string $metaName = null)
     {
         ...
@@ -68,21 +60,16 @@ separate actions in your controller. For example::
 
     /**
      * Get all user meta data.
-     *
-     * @Route("/{user}/meta",
-     *     methods={"GET"},
-     *     name="get_user_metadata"
-     * )
-     *
-     * @OA\Response(
-     *     response=200,
-     *     description="Json hashmap with all user meta data",
-     *     @OA\JsonContent(@OA\Schema(
-     *        type="object",
-     *        example={"foo": "bar", "hello": "world"}
-     *     ))
-     * )
      */
+    #[Route('/{user}/meta', name: 'get_user_metadata', methods: ['GET'])]
+    #[OA\Response(
+        response: 200,
+        description: 'Json hashmap with all user meta data',
+        content: new OA\MediaType\Json(schema: new OA\Schema(
+            type: 'object',
+            example: ['foo' => 'bar', 'hello' => 'world'],
+        )),
+    )]
     public function cgetAction(string $user)
     {
         return $this->getAction($user, null);
@@ -90,20 +77,13 @@ separate actions in your controller. For example::
 
     /**
      * Get user meta for a specific field.
-     *
-     * @Route("/{user}/meta/{metaName}",
-     *     methods={"GET"},
-     *     name="get_user_metadata_single"
-     * )
-     *
-     * @OA\Response(
-     *     response=200,
-     *     description="A json string with the value of the requested field",
-     *     @OA\JsonContent(@OA\Schema(
-     *          type="string"
-     *     ))
-     * )
      */
+    #[Route('/{user}/meta/{metaName}', name: 'get_user_metadata_single', methods: ['GET'])]
+    #[OA\Response(
+        response: 200,
+        description: 'A json string with the value of the requested field',
+        content: new OA\MediaType\Json(schema: new OA\Schema(type: 'string')),
+    )]
     public function getAction(string $user, string $metaName = null)
     {
         ...
@@ -215,7 +195,7 @@ Overriding a Form or Plain PHP Object Schema Type
 Q: I'd like to define a PHP object or form with a type other any ``object``, how
 do I do that?
 
-A: By using the ``#[OA\Schema]`` attribute/annotation with a ``type`` or ``ref``.
+A: By using the ``#[OA\Schema]`` attribute with a ``type`` or ``ref``.
 Note, however, that a ``type="object"`` will still read all a models properties.
 
 .. configuration-block::
@@ -223,13 +203,13 @@ Note, however, that a ``type="object"`` will still read all a models properties.
     .. code-block:: php-attributes
 
         use Nelmio\ApiDocBundle\Attribute\Model;
-        use OpenApi\Attributes as OA;
+        use OpenApi\Spec as OA;
 
         /**
          * or define a `ref`:
-         * #[OA\Schema(ref: "#/components/schemas/SomeRef")
+         * #[OA\Schema(ref: "#/components/schemas/SomeRef")]
          */
-        #[OA\Schema(type: "array", items: new OA\Items(ref: new Model(type: SomeEntity::class)))]
+        #[OA\Schema(type: "array", items: new Model(type: SomeEntity::class))]
         class SomeCollection implements \IteratorAggregate
         {
             // ...
@@ -257,23 +237,23 @@ A: If you want to customize the documentation of an object's property, you can u
    .. code-block:: php-attributes
 
        use Nelmio\ApiDocBundle\Attribute\Model;
-       use OpenApi\Attributes as OA;
+       use OpenApi\Spec as OA;
 
        class User
        {
            /**
             * @var int
             */
-           #[OA\Property(description: 'The unique identifier of the user.')]
+           #[OA\Property(schema: new OA\Schema(description: 'The unique identifier of the user.'))]
            public $id;
 
-           #[OA\Property(type: 'string', maxLength: 255)]
+           #[OA\Property(schema: new OA\Schema(type: 'string', maxLength: 255))]
            public $username;
 
-           #[OA\Property(ref: new Model(type: User::class))]
+           #[OA\Property(schema: new Model(type: User::class))]
            public $friend;
 
-           #[OA\Property(description: 'This is my coworker!')]
+           #[OA\Property(schema: new OA\Schema(description: 'This is my coworker!'))]
            public setCoworker(User $coworker) {
                // ...
            }

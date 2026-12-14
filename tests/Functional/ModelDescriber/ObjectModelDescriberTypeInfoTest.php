@@ -13,7 +13,7 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\ModelDescriber;
 
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Tests\Functional\TestKernel;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -104,12 +104,10 @@ final class ObjectModelDescriberTypeInfoTest extends ObjectModelDescriberTest
         };
 
         $model = new Model(Type::object($complexArrayClass::class));
-        $schema = new OA\Schema([
-            'type' => 'object',
-        ]);
+        $schema = new OA\Schema(type: 'object');
 
         $this->modelDescriber->describe($model, $schema);
-        $decodedSchema = json_decode($schema->toJson(), true, flags: \JSON_THROW_ON_ERROR);
+        $decodedSchema = json_decode(self::toJson($schema), true, flags: \JSON_THROW_ON_ERROR);
 
         self::assertSame(['listOrDict'], $decodedSchema['required']);
         self::assertCount(1, $decodedSchema['properties']);

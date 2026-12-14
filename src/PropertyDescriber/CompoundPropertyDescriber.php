@@ -13,9 +13,7 @@ namespace Nelmio\ApiDocBundle\PropertyDescriber;
 
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
 
 final class CompoundPropertyDescriber implements PropertyDescriberInterface, ModelRegistryAwareInterface, PropertyDescriberAwareInterface
 {
@@ -27,10 +25,10 @@ final class CompoundPropertyDescriber implements PropertyDescriberInterface, Mod
      */
     public function describe(array $types, OA\Schema $property, array $context = []): void
     {
-        $property->oneOf = Generator::UNDEFINED !== $property->oneOf ? $property->oneOf : [];
+        $property->oneOf ??= [];
 
         foreach ($types as $type) {
-            $property->oneOf[] = $schema = Util::createChild($property, OA\Schema::class, []);
+            $property->oneOf[] = $schema = new OA\Schema();
 
             $this->propertyDescriber->describe([$type], $schema, $context);
         }

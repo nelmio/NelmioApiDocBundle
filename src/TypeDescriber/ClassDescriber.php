@@ -14,9 +14,7 @@ namespace Nelmio\ApiDocBundle\TypeDescriber;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
 use Nelmio\ApiDocBundle\Model\Model;
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations\Schema;
-use OpenApi\Generator;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 
@@ -33,14 +31,8 @@ final class ClassDescriber implements TypeDescriberInterface, ModelRegistryAware
     {
         // Ensure that the schema gets describe in oneOf for nullable objects
         if (true === $schema->nullable) {
-            $weakContext = Util::createWeakContext($schema->_context);
-            if (Generator::UNDEFINED === $schema->oneOf) {
-                $schema->oneOf = [];
-            }
-
-            $schema = $schema->oneOf[] = new Schema([
-                '_context' => $weakContext,
-            ]);
+            $schema->oneOf ??= [];
+            $schema = $schema->oneOf[] = new Schema();
         }
 
         $schema->ref = $this->modelRegistry->register(

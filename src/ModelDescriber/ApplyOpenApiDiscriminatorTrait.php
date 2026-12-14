@@ -13,9 +13,8 @@ namespace Nelmio\ApiDocBundle\ModelDescriber;
 
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\Util\LegacyTypeConverter;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 
 /**
  * Contains helper methods that add `discriminator` and `oneOf` values to
@@ -43,22 +42,20 @@ trait ApplyOpenApiDiscriminatorTrait
         string $discriminatorProperty,
         array $typeMap,
     ): void {
-        $weakContext = Util::createWeakContext($schema->_context);
-
-        $schema->oneOf = [];
-        $schema->discriminator = new OA\Discriminator(['_context' => $weakContext]);
-        $schema->discriminator->propertyName = $discriminatorProperty;
-        $schema->discriminator->mapping = [];
+        $oneOf = [];
+        $mapping = [];
         foreach ($typeMap as $propertyValue => $className) {
-            $oneOfSchema = new OA\Schema(['_context' => $weakContext]);
-            $oneOfSchema->ref = $modelRegistry->register(new Model(
+            $ref = $modelRegistry->register(new Model(
                 LegacyTypeConverter::createType($className),
                 $model->getGroups(),
                 $model->getOptions(),
                 $model->getSerializationContext()
             ));
-            $schema->oneOf[] = $oneOfSchema;
-            $schema->discriminator->mapping[$propertyValue] = $oneOfSchema->ref;
+            $oneOf[] = new OA\Schema(ref: $ref);
+            $mapping[$propertyValue] = $ref;
         }
+
+        $schema->oneOf = $oneOf;
+        $schema->discriminator = new OA\Discriminator(propertyName: $discriminatorProperty, mapping: $mapping);
     }
 }

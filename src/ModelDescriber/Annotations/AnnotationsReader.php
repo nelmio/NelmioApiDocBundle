@@ -13,8 +13,7 @@ namespace Nelmio\ApiDocBundle\ModelDescriber\Annotations;
 
 use Nelmio\ApiDocBundle\Attribute\Ignore;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
 
 /**
  * @internal
@@ -58,10 +57,12 @@ class AnnotationsReader
     }
 
     /**
+     * Updates the schema of a property of the model (as returned by {@see \Nelmio\ApiDocBundle\OpenApiPhp\Util::getPropertySchema()}).
+     *
      * @param \ReflectionProperty|\ReflectionMethod $reflection
      * @param string[]|null                         $serializationGroups
      */
-    public function updateProperty($reflection, OA\Property $property, ?array $serializationGroups = null): void
+    public function updateProperty($reflection, OA\Schema $property, ?array $serializationGroups = null): void
     {
         $this->openApiAnnotationsReader->updateProperty($reflection, $property, $serializationGroups);
         $this->phpDocReader->updateProperty($reflection, $property);
@@ -93,7 +94,7 @@ class AnnotationsReader
      */
     private function shouldDescribeModelProperties(OA\Schema $schema): bool
     {
-        return (Generator::UNDEFINED === $schema->type || 'object' === $schema->type)
-            && Generator::UNDEFINED === $schema->ref;
+        return (null === $schema->type || 'object' === $schema->type)
+            && null === $schema->ref;
     }
 }

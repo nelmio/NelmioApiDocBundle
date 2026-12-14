@@ -11,16 +11,13 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 
 class EntityWithSelfReferencingContext
 {
-    #[OA\Property(
-        type: 'object',
-        additionalProperties: new OA\AdditionalProperties(type: 'array', items: new OA\Items(type: 'string')),
-    )]
+    #[OAS\Property(schema: new OAS\Schema(type: 'object', additionalProperties: new OAS\Schema\AdditionalProperties(type: 'array', items: new OAS\Schema\Items(type: 'string'))))]
     public ?array $permissions = null;
 
     #[Context([AbstractObjectNormalizer::ENABLE_MAX_DEPTH => true])]

@@ -16,8 +16,8 @@ use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Model\ModelRegistry;
 use Nelmio\ApiDocBundle\ModelDescriber\ModelDescriberInterface;
-use OpenApi\Annotations as OA;
-use OpenApi\Context;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -347,9 +347,9 @@ class ModelRegistryTest extends TestCase
         $registry->registerSchemas();
     }
 
-    private function createOpenApi(): OA\OpenApi
+    private function createOpenApi(): Specification
     {
-        return new OA\OpenApi(['_context' => new Context()]);
+        return new Specification();
     }
 
     public function testNamespaceClashDoesNotMergeSchemas(): void
@@ -373,7 +373,7 @@ class ModelRegistryTest extends TestCase
         $registry->register($model2);
         $registry->registerSchemas();
 
-        self::assertCount(2, $openApi->components->schemas);
+        self::assertCount(2, $openApi->schemas);
     }
 
     // A self-referencing property carrying a #[Context] attribute registers a second model of the
@@ -390,10 +390,10 @@ class ModelRegistryTest extends TestCase
 
         $registry->registerSchemas();
 
-        self::assertSame(['Category2', 'Category'], array_column($openApi->components->schemas, 'schema'));
+        self::assertSame(['Category2', 'Category'], array_column($openApi->schemas, 'component'));
         self::assertSame(
             '#/components/schemas/Category2',
-            $openApi->components->schemas[0]->properties[0]->ref
+            $openApi->schemas[0]->properties[0]->schema?->ref
         );
     }
 }
@@ -411,13 +411,13 @@ final class SelfReferencingDescriber implements ModelDescriberInterface, ModelRe
     {
         $schema->type = 'object';
         $schema->properties = [
-            new OA\Property([
-                'property' => 'children',
-                'ref' => $this->modelRegistry->register(new Model(
+            new OA\Property(
+                property: 'children',
+                schema: new OA\Schema(ref: $this->modelRegistry->register(new Model(
                     Type::object('App\Entity\Category'),
                     serializationContext: ['enable_max_depth' => true],
-                )),
-            ]),
+                ))),
+            ),
         ];
     }
 

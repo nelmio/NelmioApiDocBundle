@@ -186,8 +186,8 @@ return static function (ContainerConfigurator $container) {
        ->set('nelmio_api_doc.form.documentation_extension', \Nelmio\ApiDocBundle\Form\Extension\DocumentationExtension::class)
            ->tag('form.type_extension', ['extended_type' => \Symfony\Component\Form\Extension\Core\Type\FormType::class])
 
-       ->set('nelmio_api_doc.swagger.processor.nullable_property', \Nelmio\ApiDocBundle\Processor\NullablePropertyProcessor::class)
-           ->tag('nelmio_api_doc.swagger.processor')
+       ->set('nelmio_api_doc.augmenter.nullable_property', \Nelmio\ApiDocBundle\Augmenter\NullablePropertyAugmenter::class)
+           ->tag('nelmio_api_doc.augmenter')
 
        ->set('nelmio_api_doc.type_describer.chain', \Nelmio\ApiDocBundle\TypeDescriber\ChainDescriber::class)
            ->private()

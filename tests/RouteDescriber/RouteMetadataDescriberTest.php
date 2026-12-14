@@ -12,9 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\RouteDescriber;
 
 use Nelmio\ApiDocBundle\RouteDescriber\RouteMetadataDescriber;
-use OpenApi\Annotations\OpenApi;
-use OpenApi\Context;
-use OpenApi\Generator;
+use OpenApi\Specification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Routing\Route;
@@ -27,12 +25,12 @@ class RouteMetadataDescriberTest extends TestCase
 
         $routeDescriber = new RouteMetadataDescriber();
 
-        $routeDescriber->describe(new OpenApi(['_context' => new Context()]), new Route('foo'), new \ReflectionMethod(__CLASS__, 'testUndefinedCheck'));
+        $routeDescriber->describe(new Specification(), new Route('foo'), new \ReflectionMethod(__CLASS__, 'testUndefinedCheck'));
     }
 
     public function testRouteRequirementsWithPattern(): void
     {
-        $api = new OpenApi([]);
+        $api = new Specification();
         $routeDescriber = new RouteMetadataDescriber();
         $route = new Route('/index/{bar}/{foo}.html', [], ['foo' => '[0-9]|[a-z]'], [], 'localhost', 'https', ['GET']);
         $routeDescriber->describe(
@@ -41,8 +39,8 @@ class RouteMetadataDescriberTest extends TestCase
             new \ReflectionMethod(__CLASS__, 'testRouteRequirementsWithPattern')
         );
 
-        self::assertSame('/index/{bar}/{foo}.html', $api->paths[0]->path);
-        $getPathParameter = $api->paths[0]->get->parameters[1];
+        self::assertSame('/index/{bar}/{foo}.html', $api->operations[0]->path);
+        $getPathParameter = $api->operations[0]->parameters[1];
         if ('foo' === $getPathParameter->name) {
             self::assertSame('path', $getPathParameter->in);
             self::assertSame('foo', $getPathParameter->name);
@@ -54,7 +52,7 @@ class RouteMetadataDescriberTest extends TestCase
     #[DataProvider('provideEnumPattern')]
     public function testSimpleOrRequirementsAreHandledAsEnums(string $req): void
     {
-        $api = new OpenApi([]);
+        $api = new Specification();
         $routeDescriber = new RouteMetadataDescriber();
         $route = new Route('/index/{bar}/{foo}.html', [], ['foo' => $req], [], 'localhost', 'https', ['GET']);
         $routeDescriber->describe(
@@ -63,8 +61,8 @@ class RouteMetadataDescriberTest extends TestCase
             new \ReflectionMethod(__CLASS__, 'testSimpleOrRequirementsAreHandledAsEnums')
         );
 
-        self::assertSame('/index/{bar}/{foo}.html', $api->paths[0]->path);
-        $getPathParameter = $api->paths[0]->get->parameters[1];
+        self::assertSame('/index/{bar}/{foo}.html', $api->operations[0]->path);
+        $getPathParameter = $api->operations[0]->parameters[1];
         self::assertSame('path', $getPathParameter->in);
         self::assertSame('foo', $getPathParameter->name);
         self::assertSame('string', $getPathParameter->schema->type);
@@ -75,7 +73,7 @@ class RouteMetadataDescriberTest extends TestCase
     #[DataProvider('provideInvalidEnumPattern')]
     public function testNonEnumPatterns(string $pattern): void
     {
-        $api = new OpenApi([]);
+        $api = new Specification();
         $routeDescriber = new RouteMetadataDescriber();
         $route = new Route('/index/{foo}.html', [], ['foo' => $pattern], [], 'localhost', 'https', ['GET']);
         $routeDescriber->describe(
@@ -84,9 +82,9 @@ class RouteMetadataDescriberTest extends TestCase
             new \ReflectionMethod(__CLASS__, 'testNonEnumPatterns')
         );
 
-        $getPathParameter = $api->paths[0]->get->parameters[0];
+        $getPathParameter = $api->operations[0]->parameters[0];
         self::assertSame($pattern, $getPathParameter->schema->pattern);
-        self::assertSame(Generator::UNDEFINED, $getPathParameter->schema->enum);
+        self::assertNull($getPathParameter->schema->enum);
     }
 
     public static function provideEnumPattern(): \Generator

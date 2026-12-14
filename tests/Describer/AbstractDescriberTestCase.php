@@ -12,8 +12,8 @@
 namespace Nelmio\ApiDocBundle\Tests\Describer;
 
 use Nelmio\ApiDocBundle\Describer\DescriberInterface;
-use OpenApi\Annotations\OpenApi;
-use OpenApi\Context;
+use Nelmio\ApiDocBundle\OpenApiBuilder;
+use OpenApi\Specification;
 use PHPUnit\Framework\TestCase;
 
 abstract class AbstractDescriberTestCase extends TestCase
@@ -21,11 +21,19 @@ abstract class AbstractDescriberTestCase extends TestCase
     /** @var DescriberInterface */
     protected $describer;
 
-    protected function getOpenApiDoc(): OpenApi
+    protected function getOpenApiDoc(): Specification
     {
-        $api = new OpenApi(['_context' => new Context()]);
-        $this->describer->describe($api);
+        $specification = new Specification();
+        $this->describer->describe($specification);
 
-        return $api;
+        return $specification;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected static function compile(Specification $specification): array
+    {
+        return (new OpenApiBuilder())->build($specification);
     }
 }
