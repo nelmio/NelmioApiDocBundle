@@ -13,23 +13,36 @@ namespace Nelmio\ApiDocBundle\OpenApiPhp;
 
 use OpenApi\Contracts\AttributeInterface;
 use OpenApi\Utils\AttributeFactory;
+use OpenApi\Utils\TypedList;
 
 /**
  * Reads the swagger-php spec attributes (`OpenApi\Spec\*`) of controllers and models.
  *
  * Unlike the swagger-php assembler, it does not require the attributes of a method to form a
- * complete operation: the bundle attaches them to the operations of the route itself.
+ * complete operation: the bundle attaches them to the operations of the route itself. It only uses
+ * the public API of the swagger-php `AttributeFactory` (and a translator, see `MethodLevelTranslator`).
  *
  * @internal
  */
-final class AttributeReader extends AttributeFactory
+final class AttributeReader
 {
+    private readonly AttributeFactory $factory;
+
+    private readonly MethodLevelTranslator $methodLevel;
+
     /**
      * The class of the deprecated swagger-php classic attributes and annotations, which the bundle does not read.
      *
      * @internal
      */
     public const CLASSIC_ANNOTATION = 'OpenApi\\Annotations\\AbstractAnnotation';
+
+    public function __construct(?AttributeFactory $factory = null)
+    {
+        $this->factory = $factory ?? new AttributeFactory();
+        $this->methodLevel = new MethodLevelTranslator();
+        $this->factory->withTranslators(fn (TypedList $translators) => $translators->add($this->methodLevel));
+    }
 
     /**
      * The attributes of a class, a property, a class constant or a method parameter.
@@ -41,9 +54,9 @@ final class AttributeReader extends AttributeFactory
     public function read(\ReflectionClass|\ReflectionProperty|\ReflectionParameter|\ReflectionClassConstant $reflector): array
     {
         $this->assertNoClassicAttributes($reflector);
-        $this->resetTranslators();
+        $this->factory->resetTranslators();
 
-        return $this->resolveNesting($this->readAttributes($reflector));
+        return $this->factory->fromReflector($reflector);
     }
 
     /**
@@ -54,12 +67,14 @@ final class AttributeReader extends AttributeFactory
     public function readMethod(\ReflectionMethod $method): array
     {
         $this->assertNoClassicAttributes($method);
-        $this->resetTranslators();
-
-        $attributes = $this->resolveNesting($this->readAttributes($method));
         foreach ($method->getParameters() as $parameter) {
             $this->assertNoClassicAttributes($parameter);
-            array_push($attributes, ...$this->resolveNesting($this->readAttributes($parameter)));
+        }
+        $this->factory->resetTranslators();
+
+        $attributes = $this->methodLevel->withoutParameters(fn (): array => $this->factory->fromReflector($method));
+        foreach ($method->getParameters() as $parameter) {
+            array_push($attributes, ...$this->factory->fromReflector($parameter));
         }
 
         return $attributes;

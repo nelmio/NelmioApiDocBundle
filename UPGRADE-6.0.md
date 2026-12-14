@@ -97,3 +97,6 @@ The documents are the same for the same (migrated) input, with these exceptions:
 - when a swagger-php attribute is merged into a generated schema, lists (`enum`, `required`, ...) are
   merged into a list of unique values instead of keeping the generated one;
 - a tag declared twice (configuration and attribute) is merged into one tag instead of being listed twice.
+- a request body on an operation whose HTTP method takes none (`GET`, `HEAD`, `OPTIONS`, `TRACE`) is not
+  written anymore, and swagger-php logs a warning; move it to an operation
+  that accepts one, or describe the input as parameters.

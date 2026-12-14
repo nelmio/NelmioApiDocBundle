@@ -123,6 +123,13 @@ class FunctionalTest extends WebTestCase
         self::assertEquals('Operation automatically detected', $response->description);
         self::assertEquals('#/components/schemas/User2', $response->content->{'application/json'}->schema->{'$ref'});
 
+        if ('get' === $method) {
+            // swagger-php does not write a request body for a GET operation
+            self::assertObjectNotHasProperty('requestBody', $operation);
+
+            return;
+        }
+
         self::assertObjectHasProperty('requestBody', $operation);
         $requestBody = $operation->requestBody;
         self::assertEquals('This is a request body', $requestBody->description);

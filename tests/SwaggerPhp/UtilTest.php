@@ -561,7 +561,7 @@ class UtilTest extends TestCase
             ],
             'paths' => [
                 '/path/to/resource' => [
-                    'get' => [
+                    'post' => [
                         'responses' => [
                             '200' => [
                                 '$ref' => '#/components/responses/default',
@@ -629,7 +629,7 @@ class UtilTest extends TestCase
                 ],
                 'paths' => [
                     '/path/to/resource' => [
-                        'get' => new \ArrayObject([
+                        'post' => new \ArrayObject([
                             'responses' => [
                                 '200' => [
                                     '$ref' => '#/components/responses/default',
@@ -689,7 +689,7 @@ class UtilTest extends TestCase
                     new OA\Server(url: 'https'),
                 ], $overwrite);
 
-                Util::mergeAttribute(Util::getOperation($specification, '/path/to/resource', 'get'), new OA\Operation(
+                Util::mergeAttribute(Util::getOperation($specification, '/path/to/resource', 'post'), new OA\Operation(
                     requestBody: new OA\RequestBody(
                         description: 'request foo',
                         content: [

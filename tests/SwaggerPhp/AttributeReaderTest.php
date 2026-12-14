@@ -27,6 +27,19 @@ class AttributeReaderTest extends TestCase
         self::assertInstanceOf(OA\Property::class, $attributes[0]);
     }
 
+    public function testMethodAttributesDoNotHaveToFormAnOperation(): void
+    {
+        // the swagger-php assembler rejects a parameter attribute next to a lone response attribute
+        $attributes = (new AttributeReader())->readMethod(new \ReflectionMethod(SpecAttributes::class, 'show'));
+
+        self::assertCount(2, $attributes);
+        self::assertInstanceOf(OA\Response::class, $attributes[0]);
+        self::assertInstanceOf(OA\Parameter::class, $attributes[1]);
+        $reflector = $attributes[1]->getReflector();
+        self::assertInstanceOf(\ReflectionParameter::class, $reflector);
+        self::assertSame('id', $reflector->getName());
+    }
+
     public static function provideClassicAttributes(): \Generator
     {
         yield 'class' => [new \ReflectionClass(ClassicAttributes::class), '"'.ClassicAttributes::class.'"'];
@@ -65,6 +78,11 @@ class SpecAttributes
 {
     #[OA\Property]
     public string $name = '';
+
+    #[OA\Response(response: 200, description: 'The item')]
+    public function show(#[OA\Parameter\Path] int $id): void
+    {
+    }
 }
 
 #[Classic\Schema]

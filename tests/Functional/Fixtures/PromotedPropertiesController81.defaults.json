@@ -8,15 +8,6 @@
         "/entity-with-promoted-properties-with-defaults": {
             "get": {
                 "operationId": "getEntityWithPromotedPropertiesWithDefaults",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/EntityWithPromotedPropertiesWithDefaults"
-                            }
-                        }
-                    }
-                },
                 "responses": {
                     "204": {
                         "description": "Operation automatically detected"

@@ -11,12 +11,13 @@
 * the describer, route describer, route argument describer, model describer, property describer, type describer, self-describing model and renderer interfaces take spec types (`OpenApi\Specification`, `OpenApi\Spec\Schema`, `OpenApi\Spec\Operation`, compiled `array`).
 * processors (tag `nelmio_api_doc.swagger.processor`) are replaced by augmenters (tag `nelmio_api_doc.augmenter`); `OpenApiGenerator` is replaced by `OpenApiBuilder` (service `nelmio_api_doc.open_api.builder`).
 * `ApiDocGenerator::generate()` returns the compiled document as an array.
+* a request body on an operation whose HTTP method takes none (`GET`, `HEAD`, ...) is not written anymore, as swagger-php's compilers do.
 
 
 ### Features
 
 * support the swagger-php 7 spec attributes (`OpenApi\Spec\*`) on controllers and models ([#2848](https://github.com/nelmio/NelmioApiDocBundle/issues/2848))
-* no swagger-php class deprecated in 7.0 is extended, instantiated or loaded by the bundle
+* no swagger-php class deprecated in 7.0 is extended or instantiated by the bundle, and only the public swagger-php API is used (the spec pipeline is selected with `Builder::setMode(Mode::SPEC)`, deprecated without a runtime notice)
 
 ## [5.14.0](https://github.com/nelmio/NelmioApiDocBundle/compare/v5.13.2...v5.14.0) (2026-11-17)
 
