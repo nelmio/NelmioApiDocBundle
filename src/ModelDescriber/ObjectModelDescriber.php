@@ -183,8 +183,12 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
     private function getReflections(\ReflectionClass $reflClass, string $propertyName): array
     {
         $reflections = [];
-        if ($reflClass->hasProperty($propertyName)) {
-            $reflections[] = $reflClass->getProperty($propertyName);
+        for ($declaringClass = $reflClass; false !== $declaringClass; $declaringClass = $declaringClass->getParentClass()) {
+            if ($declaringClass->hasProperty($propertyName)) {
+                $reflections[] = $declaringClass->getProperty($propertyName);
+
+                break;
+            }
         }
 
         $camelProp = $this->camelize($propertyName);
