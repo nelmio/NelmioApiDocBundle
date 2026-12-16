@@ -227,7 +227,7 @@ Note, however, that a ``type="object"`` will still read all a models properties.
 
         /**
          * or define a `ref`:
-         * #[OA\Schema(ref: "#/components/schemas/SomeRef")
+         * #[OA\Schema(ref: "#/components/schemas/SomeRef")]
          */
         #[OA\Schema(type: "array", items: new OA\Items(ref: new Model(type: SomeEntity::class)))]
         class SomeCollection implements \IteratorAggregate
@@ -274,7 +274,7 @@ A: If you want to customize the documentation of an object's property, you can u
            public $friend;
 
            #[OA\Property(description: 'This is my coworker!')]
-           public setCoworker(User $coworker) {
+           public function setCoworker(User $coworker) {
                // ...
            }
        }
