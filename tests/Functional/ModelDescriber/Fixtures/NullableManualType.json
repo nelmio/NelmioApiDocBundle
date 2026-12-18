@@ -1,0 +1,34 @@
+{
+    "required": [
+        "nullableSetToFalse",
+        "nonNullable",
+        "nullInTypeList"
+    ],
+    "properties": {
+        "nullable": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "nullable": true
+        },
+        "nullableSetToFalse": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "nullable": false
+        },
+        "nonNullable": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "nullInTypeList": {
+            "type": "string",
+            "nullable": true
+        }
+    },
+    "type": "object"
+}

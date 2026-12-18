@@ -26,9 +26,6 @@
     "components": {
         "schemas": {
             "EntityWithSelfReferencingContext2": {
-                "required": [
-                    "permissions"
-                ],
                 "properties": {
                     "permissions": {
                         "type": "object",
@@ -37,7 +34,8 @@
                             "items": {
                                 "type": "string"
                             }
-                        }
+                        },
+                        "nullable": true
                     },
                     "parent": {
                         "oneOf": [
@@ -57,9 +55,6 @@
                 "type": "object"
             },
             "EntityWithSelfReferencingContext": {
-                "required": [
-                    "permissions"
-                ],
                 "properties": {
                     "permissions": {
                         "type": "object",
@@ -68,7 +63,8 @@
                             "items": {
                                 "type": "string"
                             }
-                        }
+                        },
+                        "nullable": true
                     },
                     "parent": {
                         "oneOf": [
