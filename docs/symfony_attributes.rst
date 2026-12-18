@@ -58,8 +58,8 @@ Customizing the documentation of the request body can be done by adding the ``#[
     .. code-block:: php-attributes
 
         #[OA\RequestBody(
-            groups: ["create"],
-        )
+            description: 'Data for creating a user',
+        )]
 
 MapUploadedFile
 -------------------------------
@@ -114,6 +114,7 @@ Complete example
         use AppBundle\UserDTO;
         use AppBundle\UserQuery;
         use OpenApi\Attributes as OA;
+        use Symfony\Component\HttpFoundation\File\UploadedFile;
         use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
         use Symfony\Component\HttpKernel\Attribute\MapQueryString;
         use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -155,7 +156,7 @@ Complete example
              */
             #[Route('/api/users', methods: ['POST'])]
             #[OA\RequestBody(
-                groups: ['create'],
+                description: 'Data for creating a user',
             )]
             public function createUser(#[MapRequestPayload] UserDTO $user)
             {
@@ -171,13 +172,13 @@ Complete example
                 content: [
                     new OA\MediaType('multipart/form-data', new OA\Schema(
                         properties: [new OA\Property(
-                            property: 'file',
+                            property: 'picture',
                             description: 'File containing the profile picture',
                         )],
                     )),
                 ],
             )]
-            public function createUser(#[MapUploadedFile] UploadedFile $picture)
+            public function uploadPicture(#[MapUploadedFile] UploadedFile $picture)
             {
                 // ...
             }
