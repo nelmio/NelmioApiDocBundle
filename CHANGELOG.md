@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## [5.14.1](https://github.com/nelmio/NelmioApiDocBundle/compare/v5.14.0...v5.14.1) (2026-12-18)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump @scalar/api-reference from 1.78.0 to 1.83.0 in /utils ([#2867](https://github.com/nelmio/NelmioApiDocBundle/issues/2867)) ([396cb57](https://github.com/nelmio/NelmioApiDocBundle/commit/396cb571cf67d66aea12d1569c2857030a4895b6))
+* **deps:** bump @stoplight/elements from 9.0.29 to 9.0.30 in /utils ([#2869](https://github.com/nelmio/NelmioApiDocBundle/issues/2869)) ([1468c2c](https://github.com/nelmio/NelmioApiDocBundle/commit/1468c2c4e5228c30a7fa14d1219f2860bc4e434a))
+* **deps:** bump dompurify from 3.4.17 to 3.5.1 in /utils ([#2872](https://github.com/nelmio/NelmioApiDocBundle/issues/2872)) ([41c0184](https://github.com/nelmio/NelmioApiDocBundle/commit/41c0184af20b93b0be1e0d73ea0d8ae6936b7fa4))
+* **deps:** bump fast-xml-parser from 5.12.0 to 5.12.1 in /utils ([#2871](https://github.com/nelmio/NelmioApiDocBundle/issues/2871)) ([8387881](https://github.com/nelmio/NelmioApiDocBundle/commit/8387881a47925f8bf135f6bddc7b5c3ff8c5489e))
+* **deps:** bump swagger-ui-dist from 5.34.1 to 5.36.0 in /utils ([#2868](https://github.com/nelmio/NelmioApiDocBundle/issues/2868)) ([b08c133](https://github.com/nelmio/NelmioApiDocBundle/commit/b08c133cf60947cab334c24f7ad9d6fcbf758d82))
+
 ## [5.14.0](https://github.com/nelmio/NelmioApiDocBundle/compare/v5.13.2...v5.14.0) (2026-11-17)
 
 
