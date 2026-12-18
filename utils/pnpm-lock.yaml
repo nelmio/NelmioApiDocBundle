@@ -12,8 +12,8 @@ importers:
         specifier: 1.83.0
         version: 1.83.0(tailwindcss@4.3.3)(zod@4.6.7)
       '@stoplight/elements':
-        specifier: 9.0.29
-        version: 9.0.29(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: 9.0.30
+        version: 9.0.30(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       redoc:
         specifier: 2.5.4
         version: 2.5.4(core-js@3.50.0)(mobx@6.16.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(styled-components@6.5.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1))
@@ -552,15 +552,15 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@stoplight/elements-core@9.0.29':
-    resolution: {integrity: sha512-+txKGHIHFNEAuzIQ7gA91tBWYnwyFgU6J2Ote/QXXcrA9Kbsj+hrdtRI+R4A1hR/2r2eGO+5MnKlTlZjFx/Ndw==}
+  '@stoplight/elements-core@9.0.30':
+    resolution: {integrity: sha512-GWySRLI8zUXLQ/Rvf1zeFkytvdx4JEp+fOqwSHyA4snNku0xl9vvgZwSf2zMSpgrh3Iy9Hq14HwWEQjHW9lpzA==}
     engines: {node: '>=16'}
     peerDependencies:
       react: '>=16.8'
       react-dom: '>=16.8'
 
-  '@stoplight/elements@9.0.29':
-    resolution: {integrity: sha512-RJBp0RqeycP7kN/I+aIWXYU22xIuBoT4pGv2mq70Yt9ZfZ8WubjgIC5kS7RZSHzkERB/OL1/Im85lz3LpvHHmg==}
+  '@stoplight/elements@9.0.30':
+    resolution: {integrity: sha512-yFb952aF37yczUA0K2uJ7ZdtmeNi5kUeTQd+HN6U32h2EO47ucJ+cdqfCILIy8tzyQi2g/BEZR2kn7JxClWwSA==}
     engines: {node: '>=16'}
     peerDependencies:
       react: '>=16.8'
@@ -3798,7 +3798,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@stoplight/elements-core@9.0.29(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@stoplight/elements-core@9.0.30(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@scarf/scarf': 1.4.0
       '@stoplight/http-spec': 7.1.0
@@ -3853,10 +3853,10 @@ snapshots:
       - wonka
       - xstate
 
-  '@stoplight/elements@9.0.29(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@stoplight/elements@9.0.30(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@scarf/scarf': 1.4.0
-      '@stoplight/elements-core': 9.0.29(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@stoplight/elements-core': 9.0.30(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@stoplight/http-spec': 7.1.0
       '@stoplight/json': 3.21.7
       '@stoplight/mosaic': 1.53.5(@react-spectrum/provider@3.11.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
