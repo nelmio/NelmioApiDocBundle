@@ -16,6 +16,7 @@ use Nelmio\ApiDocBundle\Model\ModelRegistry;
 use Nelmio\ApiDocBundle\ModelDescriber\ObjectModelDescriber;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\Tests\Functional\LegacyNullable;
+use Nelmio\ApiDocBundle\Tests\Functional\ModelDescriber\Fixtures\NullableManualType;
 use Nelmio\ApiDocBundle\Tests\Functional\WebTestCase;
 use OpenApi\Annotations as OA;
 use OpenApi\Annotations\OpenApi;
@@ -64,6 +65,21 @@ class ObjectModelDescriberTest extends WebTestCase
             self::getFixture($fixtureDir),
             LegacyNullable::upgradeJson($schema->toJson()),
         );
+    }
+
+    public function testNullIsNotDuplicatedInTypeList(): void
+    {
+        $model = new Model(Type::object(NullableManualType::class));
+        $schema = new OA\Schema([
+            'type' => 'object',
+            '_context' => Util::createContext(['version' => '3.1.0']),
+        ]);
+
+        $this->modelDescriber->describe($model, $schema);
+        $properties = json_decode($schema->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+
+        self::assertSame(['array', 'null'], $properties['nullable']['type']);
+        self::assertSame(['string', 'null'], $properties['nullInTypeList']['type']);
     }
 
     public static function provideFixtures(): \Generator

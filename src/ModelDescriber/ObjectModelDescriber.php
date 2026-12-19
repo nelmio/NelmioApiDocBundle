@@ -158,6 +158,8 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
                 || Generator::UNDEFINED !== $property->anyOf
                 || Generator::UNDEFINED !== $property->allOf
             ) {
+                $this->describeNullability($property, $class, $propertyName);
+
                 continue;
             }
 
@@ -221,6 +223,32 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
         }
 
         throw new \Exception(\sprintf('Type "%s" is not supported in %s::$%s. You may need to use the `#[OA\Property(type="")]` attribute to specify it manually.', \is_array($types) ? $types[0]->getBuiltinType() : $types, $model->getTypeInfo(), $propertyName));
+    }
+
+    private function describeNullability(OA\Schema $property, string $class, string $propertyName): void
+    {
+        if (Generator::UNDEFINED === $property->type) {
+            return;
+        }
+
+        if (Generator::UNDEFINED !== $property->nullable || \in_array('null', (array) $property->type, true)) {
+            return;
+        }
+
+        if ($this->propertyDescriber instanceof TypeDescriberInterface) {
+            $type = $this->propertyInfo->getType($class, $propertyName);
+            $types = null !== $type ? [$type] : [];
+        } else {
+            $types = $this->propertyInfo->getTypes($class, $propertyName) ?? [];
+        }
+
+        foreach ($types as $type) {
+            if ($type->isNullable()) {
+                $property->nullable = true;
+
+                return;
+            }
+        }
     }
 
     /**
