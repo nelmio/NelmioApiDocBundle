@@ -1,0 +1,17 @@
+{
+    "required": [
+        "name"
+    ],
+    "properties": {
+        "name": {
+            "type": "string"
+        },
+        "revision": {
+            "description": "The revision label.",
+            "type": "string",
+            "default": "",
+            "maxLength": 16
+        }
+    },
+    "type": "object"
+}

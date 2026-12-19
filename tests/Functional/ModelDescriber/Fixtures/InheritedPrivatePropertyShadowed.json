@@ -1,0 +1,10 @@
+{
+    "properties": {
+        "revision": {
+            "description": "The overridden revision label.",
+            "type": "string",
+            "default": "B1"
+        }
+    },
+    "type": "object"
+}
