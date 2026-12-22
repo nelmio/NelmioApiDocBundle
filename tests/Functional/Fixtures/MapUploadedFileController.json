@@ -148,7 +148,7 @@
                         "multipart/form-data": {
                             "schema": {
                                 "properties": {
-                                    "upload": {
+                                    "upload[]": {
                                         "type": "array",
                                         "items": {
                                             "type": "string",
@@ -176,7 +176,36 @@
                         "multipart/form-data": {
                             "schema": {
                                 "properties": {
-                                    "upload": {
+                                    "upload[]": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "binary"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/article_map_uploaded_file_variadic_overwrite": {
+            "post": {
+                "operationId": "post_nelmio_apidoc_tests_functional_mapuploadedfile_createvariadicuploadfrommapuploadedfileoverwrite",
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "properties": {
+                                    "files[]": {
+                                        "description": "Some files",
                                         "type": "array",
                                         "items": {
                                             "type": "string",

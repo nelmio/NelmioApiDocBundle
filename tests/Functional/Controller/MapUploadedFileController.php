@@ -93,4 +93,23 @@ class MapUploadedFileController
         UploadedFile ...$upload,
     ): void {
     }
+
+    #[Route('/article_map_uploaded_file_variadic_overwrite', methods: ['POST'])]
+    #[OA\RequestBody(
+        content: [
+            new OA\MediaType('multipart/form-data', new OA\Schema(
+                properties: [new OA\Property(
+                    property: 'files[]',
+                    description: 'Some files',
+                )],
+                type: 'object',
+            )),
+        ],
+    )]
+    #[OA\Response(response: '200', description: '')]
+    public function createVariadicUploadFromMapUploadedFileOverwrite(
+        #[MapUploadedFile(name: 'files')]
+        UploadedFile ...$upload,
+    ): void {
+    }
 }

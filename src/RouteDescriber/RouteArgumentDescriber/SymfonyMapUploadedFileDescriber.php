@@ -27,7 +27,13 @@ final class SymfonyMapUploadedFileDescriber implements RouteArgumentDescriberInt
             return;
         }
 
+        $isMultiple = $argumentMetadata->isVariadic() || 'array' === $argumentMetadata->getType();
+
         $name = $attribute->name ?? $argumentMetadata->getName();
+        $name = $isMultiple
+            ? $name.'[]'
+            : $name;
+
         $body = Util::getChild($operation, OA\RequestBody::class);
 
         $mediaType = Util::getCollectionItem($body, OA\MediaType::class, [
@@ -40,7 +46,7 @@ final class SymfonyMapUploadedFileDescriber implements RouteArgumentDescriberInt
         ]);
 
         $property = Util::getCollectionItem($schema, OA\Property::class, ['property' => $name]);
-        if ($argumentMetadata->isVariadic() || 'array' === $argumentMetadata->getType()) {
+        if ($isMultiple) {
             Util::modifyAnnotationValue($property, 'type', 'array');
             Util::modifyAnnotationValue($property, 'items', new OA\Items([
                 '_context' => Util::createWeakContext($property->_context),
