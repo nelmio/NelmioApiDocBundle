@@ -254,7 +254,7 @@ A: If you want to customize the documentation of an object's property, you can u
            public $friend;
 
            #[OA\Property(schema: new OA\Schema(description: 'This is my coworker!'))]
-           public setCoworker(User $coworker) {
+           public function setCoworker(User $coworker) {
                // ...
            }
        }
