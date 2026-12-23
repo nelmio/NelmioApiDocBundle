@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\Describer;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
+use OpenApi\Specification;
 
 class ExternalDocDescriber implements DescriberInterface
 {
@@ -32,12 +32,12 @@ class ExternalDocDescriber implements DescriberInterface
         $this->overwrite = $overwrite;
     }
 
-    public function describe(OA\OpenApi $api): void
+    public function describe(Specification $specification): void
     {
         $externalDoc = $this->getExternalDoc();
 
         if ($externalDoc) {
-            Util::merge($api, $externalDoc, $this->overwrite);
+            Util::mergeDocument($specification, $externalDoc, $this->overwrite);
         }
     }
 

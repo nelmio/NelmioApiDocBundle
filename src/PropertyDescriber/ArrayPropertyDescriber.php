@@ -13,8 +13,7 @@ namespace Nelmio\ApiDocBundle\PropertyDescriber;
 
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
-use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\PropertyInfo\Type;
 
 final class ArrayPropertyDescriber implements PropertyDescriberInterface, ModelRegistryAwareInterface, PropertyDescriberAwareInterface
@@ -28,8 +27,7 @@ final class ArrayPropertyDescriber implements PropertyDescriberInterface, ModelR
     public function describe(array $types, OA\Schema $property, array $context = []): void
     {
         $property->type = 'array';
-        /** @var OA\Items $property */
-        $property = Util::getChild($property, OA\Items::class);
+        $property = $property->items ??= new OA\Schema();
 
         foreach ($types[0]->getCollectionValueTypes() as $type) {
             // Handle list pseudo type

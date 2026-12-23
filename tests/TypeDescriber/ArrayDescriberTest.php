@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\TypeDescriber;
 
 use Nelmio\ApiDocBundle\TypeDescriber\ArrayDescriber;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\CollectionType;
@@ -37,7 +37,7 @@ class ArrayDescriberTest extends TestCase
         self::expectException(\LogicException::class);
         self::expectExceptionMessage('This describer only supports '.CollectionType::class.' with '.UnionType::class.' as key type.');
 
-        $this->describer->describe($type, new Schema([]));
+        $this->describer->describe($type, new Schema());
     }
 
     public static function provideInvalidCollectionTypes(): \Generator

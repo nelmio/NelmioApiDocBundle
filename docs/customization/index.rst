@@ -9,4 +9,5 @@ Detailed documentation for each customization option is available in the section
 
     /customization/model_describer
     /customization/type_describer
+    /customization/augmenter
     /customization/ui

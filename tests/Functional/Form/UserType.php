@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\Functional\Form;
 
 use Nelmio\ApiDocBundle\Tests\Functional\Entity\User;
-use OpenApi\Attributes as OAT;
+use OpenApi\Spec as OAS;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
@@ -20,7 +20,7 @@ use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-#[OAT\Schema(description: 'this is the description of an user')]
+#[OAS\Schema(description: 'this is the description of an user')]
 class UserType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void

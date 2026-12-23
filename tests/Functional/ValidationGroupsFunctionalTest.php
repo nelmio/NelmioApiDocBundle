@@ -48,12 +48,11 @@ class ValidationGroupsFunctionalTest extends WebTestCase
                 ],
             ],
             'type' => 'object',
-            'schema' => 'SymfonyConstraintsTestGroup',
         ];
 
         self::assertEquals(
             $expected,
-            json_decode($this->getModel('SymfonyConstraintsTestGroup')->toJson(), true)
+            json_decode(json_encode($this->getModel('SymfonyConstraintsTestGroup'), \JSON_THROW_ON_ERROR), true)
         );
     }
 
@@ -85,7 +84,6 @@ class ValidationGroupsFunctionalTest extends WebTestCase
                 ],
             ],
             'type' => 'object',
-            'schema' => 'SymfonyConstraintsDefaultGroup',
             'required' => [
                 'property',
                 'propertyInDefaultGroup',
@@ -95,7 +93,7 @@ class ValidationGroupsFunctionalTest extends WebTestCase
 
         self::assertEquals(
             $expected,
-            json_decode($this->getModel('SymfonyConstraintsDefaultGroup')->toJson(), true)
+            json_decode(json_encode($this->getModel('SymfonyConstraintsDefaultGroup'), \JSON_THROW_ON_ERROR), true)
         );
     }
 }

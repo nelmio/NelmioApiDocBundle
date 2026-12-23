@@ -11,7 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\PropertyDescriber;
 
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use Symfony\Component\PropertyInfo\Type;
 
 interface PropertyDescriberInterface

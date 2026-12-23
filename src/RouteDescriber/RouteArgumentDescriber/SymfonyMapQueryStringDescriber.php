@@ -15,7 +15,7 @@ use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareInterface;
 use Nelmio\ApiDocBundle\Describer\ModelRegistryAwareTrait;
 use Nelmio\ApiDocBundle\Model\Model;
 use Nelmio\ApiDocBundle\Util\LegacyTypeConverter;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\Validator\Constraints\GroupSequence;
@@ -40,16 +40,13 @@ final class SymfonyMapQueryStringDescriber implements RouteArgumentDescriberInte
             serializationContext: $attribute->serializationContext,
         ));
 
-        if (!isset($operation->_context->{self::CONTEXT_KEY})) {
-            $operation->_context->{self::CONTEXT_KEY} = [];
-        }
-
-        $data = [
+        $contexts = $operation->getMeta(self::CONTEXT_KEY, []);
+        $contexts[] = [
             self::CONTEXT_ARGUMENT_METADATA => $argumentMetadata,
             self::CONTEXT_MODEL_REF => $modelRef,
         ];
 
-        $operation->_context->{self::CONTEXT_KEY}[] = $data;
+        $operation->setMeta(self::CONTEXT_KEY, $contexts);
     }
 
     /**

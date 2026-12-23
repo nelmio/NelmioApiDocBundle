@@ -11,7 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 /**
  * @author Guilhem N. <egetick@gmail.com>
@@ -21,10 +21,10 @@ class User
     /**
      * @var int
      */
-    #[OA\Property(description: 'User id', readOnly: true, title: 'userid', default: null)]
+    #[OAS\Property(schema: new OAS\Schema(description: 'User id', readOnly: true, title: 'userid', default: null))]
     private $id;
 
-    #[OA\Property(type: 'string', readOnly: false)]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string', readOnly: false))]
     private $email;
 
     /**
@@ -32,31 +32,31 @@ class User
      *
      * @var list<string>
      */
-    #[OA\Property(description: 'User roles', title: 'roles', example: '["ADMIN","SUPERUSER"]', default: ['user'])]
+    #[OAS\Property(schema: new OAS\Schema(description: 'User roles', title: 'roles', example: '["ADMIN","SUPERUSER"]', default: ['user']))]
     private $roles;
 
     /**
      * User Location.
      */
-    #[OA\Property(type: 'string')]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string'))]
     private $location;
 
     /**
      * @var int
      */
-    #[OA\Property(type: 'string')]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string'))]
     private $friendsNumber;
 
     /**
      * @var float
      */
-    #[OA\Property(default: 0.0)]
+    #[OAS\Property(schema: new OAS\Schema(default: 0.0))]
     private $money;
 
     /**
      * @var \DateTime
      */
-    #[OA\Property(property: 'creationDate')]
+    #[OAS\Property(property: 'creationDate')]
     private $createdAt;
 
     /**
@@ -77,7 +77,7 @@ class User
     /**
      * @var string
      */
-    #[OA\Property(enum: ['disabled', 'enabled'])]
+    #[OAS\Property(schema: new OAS\Schema(enum: ['disabled', 'enabled']))]
     private $status;
 
     /**
@@ -90,7 +90,7 @@ class User
         $this->money = $money;
     }
 
-    #[OA\Property(example: 1)]
+    #[OAS\Property(schema: new OAS\Schema(example: 1))]
     public function setId(int $id): void
     {
         $this->id = $id;

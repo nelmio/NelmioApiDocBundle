@@ -11,9 +11,9 @@
 
 namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
-#[OA\Schema(type: 'array', items: new OA\Items(type: 'string'))]
+#[OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string'))]
 class EntityWithAlternateType implements \IteratorAggregate
 {
     /**

@@ -47,8 +47,7 @@ class CsrfProtectionFunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['quz', '_token'],
-            'schema' => 'FormWithModel',
-        ], json_decode($this->getModel('FormWithModel')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('FormWithModel'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testTokenPropertyExistsIfCsrfProtectionIsEnabled(): void
@@ -65,8 +64,7 @@ class CsrfProtectionFunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['name', '_token'],
-            'schema' => 'FormWithCsrfProtectionEnabledType',
-        ], json_decode($this->getModel('FormWithCsrfProtectionEnabledType')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('FormWithCsrfProtectionEnabledType'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testTokenPropertyNotExistsIfCsrfProtectionIsDisabled(): void
@@ -79,7 +77,6 @@ class CsrfProtectionFunctionalTest extends WebTestCase
                 ],
             ],
             'required' => ['name'],
-            'schema' => 'FormWithCsrfProtectionDisabledType',
-        ], json_decode($this->getModel('FormWithCsrfProtectionDisabledType')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('FormWithCsrfProtectionDisabledType'), \JSON_THROW_ON_ERROR), true));
     }
 }

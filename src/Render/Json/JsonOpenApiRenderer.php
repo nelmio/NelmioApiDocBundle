@@ -13,7 +13,6 @@ namespace Nelmio\ApiDocBundle\Render\Json;
 
 use Nelmio\ApiDocBundle\Render\OpenApiRenderer;
 use Nelmio\ApiDocBundle\Render\RenderOpenApi;
-use OpenApi\Annotations\OpenApi;
 
 /**
  * @internal
@@ -25,7 +24,7 @@ class JsonOpenApiRenderer implements OpenApiRenderer
         return RenderOpenApi::JSON;
     }
 
-    public function render(OpenApi $spec, array $options = []): string
+    public function render(array $spec, array $options = []): string
     {
         $options += [
             'no-pretty' => false,

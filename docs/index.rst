@@ -7,7 +7,7 @@ OpenAPI (Swagger) format and provides a sandbox to interactively experiment with
 What's supported?
 -----------------
 
-This bundle supports *Symfony* route requirements, *Symfony* request mapping (:doc:`symfony_attributes`), PHP attributes, `Swagger-Php`_ attributes,
+This bundle supports *Symfony* route requirements, *Symfony* request mapping (:doc:`symfony_attributes`), PHP attributes, `Swagger-Php`_ spec attributes (``OpenApi\Spec``, swagger-php 7),
 `FOSRestBundle`_ attributes and applications using `Api-Platform`_.
 
 .. _`Swagger-Php`: https://github.com/zircote/swagger-php
@@ -18,6 +18,14 @@ For models, it supports the `Symfony serializer`_ , the `JMS serializer`_ and th
 It does also support `Symfony form`_ types.
 
 Attributes are supported from version 4.7 and PHP 8.1 onward.
+
+Migrate from 5.x to 6.0
+-----------------------
+
+6.0 requires swagger-php 7 and reads its spec attributes (``OpenApi\Spec``) instead of the classic ones
+(``OpenApi\Attributes``), deprecated by swagger-php 7. `To migrate from 5.x to 6.0, follow our guide.`__
+
+__ https://github.com/nelmio/NelmioApiDocBundle/blob/6.x/UPGRADE-6.0.md
 
 Migrate from 4.x to 5.0
 -----------------------
@@ -210,7 +218,7 @@ To document your routes, you can use the SwaggerPHP attributes and the
         use AppBundle\Entity\User;
         use Nelmio\ApiDocBundle\Attribute\Model;
         use Nelmio\ApiDocBundle\Attribute\Security;
-        use OpenApi\Attributes as OA;
+        use OpenApi\Spec as OA;
         use Symfony\Component\Routing\Attribute\Route;
 
         class UserController
@@ -224,9 +232,9 @@ To document your routes, you can use the SwaggerPHP attributes and the
             #[OA\Response(
                 response: 200,
                 description: 'Returns the rewards of a user',
-                content: new OA\JsonContent(
+                content: new OA\MediaType\Json(
                     type: 'array',
-                    items: new OA\Items(ref: new Model(type: AlbumDto::class, groups: ['full']))
+                    items: new Model(type: AlbumDto::class, groups: ['full'])
                 )
             )]
             #[OA\Parameter(
@@ -332,7 +340,7 @@ that property type to not be nullable, for example.
 
     .. code-block:: php-attributes
 
-        use OpenApi\Attributes as OA;
+        use OpenApi\Spec as OA;
 
         // shows `username` as `required` in the OpenAPI schema (not nullable)
         #[OA\Response(response: 200, content: new Model(type: UserDto::class, groups: ['default']))]
@@ -346,28 +354,27 @@ that property type to not be nullable, for example.
 
 .. tip::
 
-     When used at the root of ``#[OA\Response]`` and ``#[OA\Parameter]``, ``#[Model]`` is automatically nested
-     in a ``#[OA\Schema]``.
+     ``#[Model]`` is a schema reference (an ``OpenApi\Spec\Schema\Ref``): it goes wherever a schema goes.
+     Used as the ``content`` of ``#[OA\Response]`` or ``#[OA\RequestBody]``, it is expanded into one media type
+     per configured media type (``nelmio_api_doc.media_types``, ``application/json`` by default).
 
-     The media type defaults to ``application/json``.
-
-     To use ``#[Model]`` directly within a ``#[OA\Schema]``, ``#[OA\Items]`` or ``#[OA\Property]``, you have to use the ``$ref`` field::
+     To use ``#[Model]`` within a ``#[OA\Schema]`` or a ``#[OA\Property]``, use it as the schema (or as its ``ref``)::
 
 .. configuration-block::
 
     .. code-block:: php-attributes
 
         #[OA\Response(
-            content: new OA\JsonContent(ref: new Model(type: User::class))
+            content: new OA\MediaType\Json(schema: new Model(type: User::class))
         )]
          /**
           * or
           */
         #[OA\Response(
-            content: new OA\XmlContent(example: new OA\Schema(
+            content: new OA\MediaType\Xml(schema: new OA\Schema(
                 type: 'object',
                 properties: [
-                    new OA\Property(property: 'foo', ref: new Model(type: FooClass::class))
+                    new OA\Property(property: 'foo', schema: new Model(type: FooClass::class))
                 ]
             ))
         )]
@@ -437,7 +444,7 @@ You can customize the documentation of a form field using the ``documentation`` 
         ],
     ]);
 
-See the `OpenAPI 3.0 specification`__ to see all the available fields of the ``documentation`` option (it accepts the same fields as the OpenApi ``Property`` object).
+See the `OpenAPI 3.0 specification`__ to see all the available fields of the ``documentation`` option (it accepts the same fields as an OpenAPI ``Schema`` object).
 
 __ https://swagger.io/specification/
 
@@ -478,7 +485,7 @@ General PHP objects
 
         .. code-block:: php-attributes
 
-            #[OA\Schema(ref: new Model(type: App\Response\ItemResponse::class, groups: ['Default']))]
+            #[OA\Property(schema: new Model(type: App\Response\ItemResponse::class, groups: ['Default']))]
 
     It will generate two different component schemas (ItemResponse, ItemResponse2), even though Default and blank are the same. This is by design.
 
@@ -520,29 +527,31 @@ If you want to customize the documentation of an object's property, you can use 
     .. code-block:: php-attributes
 
         use Nelmio\ApiDocBundle\Attribute\Model;
-        use OpenApi\Attributes as OA;
+        use OpenApi\Spec as OA;
 
         class User
         {
             /**
              * @var int
              */
-            #[OA\Property(description: 'The unique identifier of the user.')]
+            #[OA\Property(schema: new OA\Schema(description: 'The unique identifier of the user.'))]
             public $id;
 
-            #[OA\Property(type: 'string', maxLength: 255)]
+            #[OA\Property(schema: new OA\Schema(type: 'string', maxLength: 255))]
             public $username;
 
-            #[OA\Property(ref: new Model(type: User::class))]
+            #[OA\Property(schema: new Model(type: User::class))]
             public $friend;
 
-            #[OA\Property(description: 'This is my coworker!')]
+            #[OA\Property(schema: new OA\Schema(description: 'This is my coworker!'))]
             public setCoworker(User $coworker) {
                 // ...
             }
         }
 
-See the `OpenAPI 3.0 specification`__ to see all the available fields of ``#[@OA\Property]``.
+The schema keywords (``type``, ``description``, ``maxLength``, ...) go into the ``schema`` of the
+``#[OA\Property]`` (or into a ``#[OA\Schema]`` placed on the property itself). See the `OpenAPI 3.0 specification`__ to
+see all the available fields of a schema.
 
 __ https://swagger.io/specification/
 

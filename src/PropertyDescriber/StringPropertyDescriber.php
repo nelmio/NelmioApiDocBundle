@@ -11,7 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\PropertyDescriber;
 
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\PropertyInfo\Type;
 
 final class StringPropertyDescriber implements PropertyDescriberInterface

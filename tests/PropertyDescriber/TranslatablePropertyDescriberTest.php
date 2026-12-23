@@ -12,6 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\PropertyDescriber;
 
 use Nelmio\ApiDocBundle\PropertyDescriber\TranslatablePropertyDescriber;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Contracts\Translation\TranslatableInterface;
@@ -72,9 +73,9 @@ class TranslatablePropertyDescriberTest extends TestCase
         self::assertSame('string', $property->type);
     }
 
-    private function initProperty(): \OpenApi\Annotations\Property
+    private function initProperty(): Schema
     {
-        return new \OpenApi\Attributes\Property(); // union types, used in schema attribute require PHP >= 8.0.0
+        return new Schema();
     }
 }
 

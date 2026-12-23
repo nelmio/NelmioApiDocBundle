@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\TypeDescriber;
 
 use Nelmio\ApiDocBundle\TypeDescriber\DateTimeDescriber;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\ObjectType;
@@ -67,7 +67,7 @@ class DateTimeDescriberTest extends TestCase
 
     public function testDescribe(): void
     {
-        $schema = new Schema([]);
+        $schema = new Schema();
 
         $this->describer->describe(Type::object(\DateTimeImmutable::class), $schema);
 
@@ -77,9 +77,7 @@ class DateTimeDescriberTest extends TestCase
 
     public function testDescribeDoesNotModifyFormatIfAlreadySet(): void
     {
-        $schema = new Schema([
-            'format' => 'date',
-        ]);
+        $schema = new Schema(format: 'date');
 
         $this->describer->describe(Type::object(\DateTimeImmutable::class), $schema);
 

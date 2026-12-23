@@ -11,8 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\TypeDescriber;
 
-use OpenApi\Annotations\Schema;
-use OpenApi\Generator;
+use OpenApi\Spec\Schema;
 use Symfony\Component\TypeInfo\Type;
 
 /**
@@ -24,7 +23,7 @@ final class NullableDescriber implements TypeDescriberInterface
 {
     public function describe(Type $type, Schema $schema, array $context = []): void
     {
-        if (Generator::UNDEFINED === $schema->nullable) {
+        if (null === $schema->nullable) {
             $schema->nullable = true;
         }
     }

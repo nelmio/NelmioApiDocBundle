@@ -18,10 +18,8 @@ use Nelmio\ApiDocBundle\ModelDescriber\Annotations\AnnotationsReader;
 use Nelmio\ApiDocBundle\OpenApiPhp\ModelRegister;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
 use Nelmio\ApiDocBundle\Util\LegacyTypeConverter;
-use Nelmio\ApiDocBundle\Util\SetsContextTrait;
-use OpenApi\Analysis;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Contracts\AttributeInterface;
+use OpenApi\Spec as OA;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\FormConfigInterface;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -36,7 +34,6 @@ use Symfony\Component\TypeInfo\Type\ObjectType;
 final class FormModelDescriber implements ModelDescriberInterface, ModelRegistryAwareInterface
 {
     use ModelRegistryAwareTrait;
-    use SetsContextTrait;
 
     private FormFactoryInterface $formFactory;
 
@@ -84,12 +81,8 @@ final class FormModelDescriber implements ModelDescriberInterface, ModelRegistry
 
         $schema->type = 'object';
 
-        $this->setContextFromReflection($schema->_context, new \ReflectionClass($class));
-
         $form = $this->formFactory->create($class, null, $model->getOptions());
         $this->parseForm($schema, $form);
-
-        $this->setContext(null);
     }
 
     public function supports(Model $model): bool
@@ -107,24 +100,26 @@ final class FormModelDescriber implements ModelDescriberInterface, ModelRegistry
             if ($config->hasOption('documentation') && false === $config->getOption('documentation')) {
                 continue;
             }
-            $property = Util::getProperty($schema, $name);
+            $property = Util::getPropertySchema($schema, $name);
 
             if ($config->getRequired()) {
-                $required = Generator::UNDEFINED !== $schema->required ? $schema->required : [];
+                $required = $schema->required ?? [];
                 $required[] = $name;
 
                 $schema->required = $required;
             }
 
             if ($config->hasOption('documentation')) {
-                $property->mergeProperties($config->getOption('documentation'));
+                if (\is_array($documentation = $config->getOption('documentation'))) {
+                    $this->mergeDocumentation($property, $documentation);
+                }
 
                 // Parse inner #[Model] attributes
                 $modelRegister = new ModelRegister($this->modelRegistry, $this->mediaTypes);
-                $modelRegister->__invoke(new Analysis([$property], Util::createContext()));
+                $modelRegister($property);
             }
 
-            if (Generator::UNDEFINED !== $property->type || Generator::UNDEFINED !== $property->ref) {
+            if (null !== $property->type || null !== $property->ref) {
                 continue; // Type manually defined
             }
 
@@ -134,15 +129,50 @@ final class FormModelDescriber implements ModelDescriberInterface, ModelRegistry
         if ($this->isFormCsrfExtensionEnabled && true === $form->getConfig()->getOption('csrf_protection')) {
             $tokenFieldName = $form->getConfig()->getOption('csrf_field_name');
 
-            $property = Util::getProperty($schema, $tokenFieldName);
+            $property = Util::getPropertySchema($schema, $tokenFieldName);
             $property->type = 'string';
             $property->description = 'CSRF token';
 
-            if (Generator::isDefault($schema->required)) {
-                $schema->required = [];
+            $schema->required ??= [];
+            $schema->required[] = $tokenFieldName;
+        }
+    }
+
+    /**
+     * Merges the `documentation` option of a form field into the schema of its property.
+     *
+     * The option holds the fields of a schema, as an OpenAPI array (`'$ref'`, `'x-foo'`, ...) or keyed by the
+     * names of the schema attribute (`'ref'`, `'x'`, ...); attributes (`#[Model]`, `OA\Schema`, ...) are taken as they are.
+     *
+     * @param mixed[] $documentation
+     */
+    private function mergeDocumentation(OA\Schema $property, array $documentation): void
+    {
+        $data = [];
+        foreach ($documentation as $field => $value) {
+            if ($value instanceof AttributeInterface && property_exists($property, $field)) {
+                Util::modifyAnnotationValue($property, $field, $value);
+
+                continue;
             }
 
-            $schema->required[] = $tokenFieldName;
+            if ('ref' === $field) {
+                $field = '$ref';
+            }
+
+            if ('x' === $field && \is_array($value)) {
+                foreach ($value as $name => $extension) {
+                    $data['x-'.$name] = $extension;
+                }
+
+                continue;
+            }
+
+            $data[$field] = $value;
+        }
+
+        if ([] !== $data) {
+            Util::merge($property, $data);
         }
     }
 
@@ -164,7 +194,7 @@ final class FormModelDescriber implements ModelDescriberInterface, ModelRegistry
             $ref = $this->modelRegistry->register($model);
             // We need to use allOf for description and title to be displayed
             if ($config->hasOption('documentation') && [] !== $config->getOption('documentation')) {
-                $property->oneOf = [new OA\Schema(['ref' => $ref])];
+                $property->oneOf = [new OA\Schema(ref: $ref)];
             } else {
                 $property->ref = $ref;
             }
@@ -224,7 +254,7 @@ final class FormModelDescriber implements ModelDescriberInterface, ModelRegistry
                     }
 
                     if (true === $config->getOption('multiple')) {
-                        $property->items = Util::createChild($property, OA\Items::class, ['type' => $type, 'enum' => $enums]);
+                        $property->items = new OA\Schema(type: $type, enum: $enums);
                     } else {
                         $property->type = $type;
                         $property->enum = $enums;
@@ -256,7 +286,7 @@ final class FormModelDescriber implements ModelDescriberInterface, ModelRegistry
                     $subName = $config->getOption($subField.'_name');
                     $subForm = $this->formFactory->create($subType, null, array_merge($config->getOption('options'), $config->getOption($subField.'_options')));
 
-                    $this->findFormType($subForm->getConfig(), Util::getProperty($property, $subName));
+                    $this->findFormType($subForm->getConfig(), Util::getPropertySchema($property, $subName));
                 }
 
                 break;
@@ -268,7 +298,7 @@ final class FormModelDescriber implements ModelDescriberInterface, ModelRegistry
                 $subForm = $this->formFactory->create($subType, null, $subOptions);
 
                 $property->type = 'array';
-                $property->items = Util::createChild($property, OA\Items::class);
+                $property->items = new OA\Schema();
 
                 $this->findFormType($subForm->getConfig(), $property->items);
 
@@ -282,7 +312,7 @@ final class FormModelDescriber implements ModelDescriberInterface, ModelRegistry
                 if (true === $config->getOption('multiple')) {
                     $property->format = \sprintf('[%s id]', $entityClass);
                     $property->type = 'array';
-                    $property->items = Util::createChild($property, OA\Items::class, ['type' => 'string']);
+                    $property->items = new OA\Schema(type: 'string');
                 } else {
                     $property->type = 'string';
                     $property->format = \sprintf('%s id', $entityClass);

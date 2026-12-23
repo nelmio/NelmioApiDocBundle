@@ -12,8 +12,8 @@
 namespace Nelmio\ApiDocBundle\RouteDescriber;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
-use OpenApi\Annotations\OpenApi;
+use OpenApi\Spec as OA;
+use OpenApi\Specification;
 use Symfony\Component\Routing\Route;
 
 trait RouteDescriberTrait
@@ -23,10 +23,10 @@ trait RouteDescriberTrait
      *
      * @return OA\Operation[]
      */
-    private function getOperations(OpenApi $api, Route $route): array
+    private function getOperations(Specification $specification, Route $route): array
     {
         $operations = [];
-        $path = Util::getPath($api, $this->normalizePath($route->getPath()));
+        $path = $this->normalizePath($route->getPath());
         $methods = $route->getMethods();
 
         // an empty array means that any method is allowed
@@ -40,7 +40,7 @@ trait RouteDescriberTrait
                 continue;
             }
 
-            $operations[] = Util::getOperation($path, $method);
+            $operations[] = Util::getOperation($specification, $path, $method);
         }
 
         return $operations;

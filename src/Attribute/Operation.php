@@ -11,8 +11,11 @@
 
 namespace Nelmio\ApiDocBundle\Attribute;
 
-use OpenApi\Annotations\Operation as BaseOperation;
+use OpenApi\Spec\Operation as BaseOperation;
 
+/**
+ * Describes the operations of a route, for every HTTP method the route accepts.
+ */
 #[\Attribute(\Attribute::TARGET_METHOD)]
 final class Operation extends BaseOperation
 {

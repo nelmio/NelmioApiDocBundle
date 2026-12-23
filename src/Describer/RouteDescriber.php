@@ -13,7 +13,7 @@ namespace Nelmio\ApiDocBundle\Describer;
 
 use Nelmio\ApiDocBundle\RouteDescriber\RouteDescriberInterface;
 use Nelmio\ApiDocBundle\Util\ControllerReflector;
-use OpenApi\Annotations as OA;
+use OpenApi\Specification;
 use Symfony\Component\Routing\RouteCollection;
 
 final class RouteDescriber implements DescriberInterface, ModelRegistryAwareInterface
@@ -39,7 +39,7 @@ final class RouteDescriber implements DescriberInterface, ModelRegistryAwareInte
         $this->routeDescribers = $routeDescribers;
     }
 
-    public function describe(OA\OpenApi $api): void
+    public function describe(Specification $specification): void
     {
         if (0 === \count($this->routeDescribers)) {
             return;
@@ -59,7 +59,7 @@ final class RouteDescriber implements DescriberInterface, ModelRegistryAwareInte
                         $describer->setModelRegistry($this->modelRegistry);
                     }
 
-                    $describer->describe($api, $route, $method);
+                    $describer->describe($specification, $route, $method);
                 }
             }
         }

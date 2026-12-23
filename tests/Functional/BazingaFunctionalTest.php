@@ -43,6 +43,7 @@ class BazingaFunctionalTest extends WebTestCase
             'properties' => [
                 '_links' => [
                     'readOnly' => true,
+                    'type' => 'object',
                     'properties' => [
                         'example' => [
                             'properties' => [
@@ -76,6 +77,7 @@ class BazingaFunctionalTest extends WebTestCase
                 ],
                 '_embedded' => [
                     'readOnly' => true,
+                    'type' => 'object',
                     'properties' => [
                         'route' => [
                             'type' => 'object',
@@ -86,8 +88,7 @@ class BazingaFunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-            'schema' => 'BazingaUser',
-        ], json_decode($this->getModel('BazingaUser')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('BazingaUser'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testWithGroup(): void
@@ -97,6 +98,7 @@ class BazingaFunctionalTest extends WebTestCase
             'properties' => [
                 '_embedded' => [
                     'readOnly' => true,
+                    'type' => 'object',
                     'properties' => [
                         'embed_with_group' => [
                             'type' => 'object',
@@ -104,8 +106,7 @@ class BazingaFunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-            'schema' => 'BazingaUser_grouped',
-        ], json_decode($this->getModel('BazingaUser_grouped')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('BazingaUser_grouped'), \JSON_THROW_ON_ERROR), true));
     }
 
     public function testWithType(): void
@@ -115,6 +116,7 @@ class BazingaFunctionalTest extends WebTestCase
             'properties' => [
                 '_embedded' => [
                     'readOnly' => true,
+                    'type' => 'object',
                     'properties' => [
                         'typed_bazinga_users' => [
                             'items' => [
@@ -128,8 +130,7 @@ class BazingaFunctionalTest extends WebTestCase
                     ],
                 ],
             ],
-            'schema' => 'BazingaUserTyped',
-        ], json_decode($this->getModel('BazingaUserTyped')->toJson(), true));
+        ], json_decode(json_encode($this->getModel('BazingaUserTyped'), \JSON_THROW_ON_ERROR), true));
     }
 
     /**

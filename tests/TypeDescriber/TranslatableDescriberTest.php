@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\Tests\TypeDescriber;
 
 use Nelmio\ApiDocBundle\TypeDescriber\TranslatableDescriber;
-use OpenApi\Annotations\Schema;
+use OpenApi\Spec\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\TypeInfo\Type;
@@ -69,7 +69,7 @@ class TranslatableDescriberTest extends TestCase
 
     public function testDescribe(): void
     {
-        $schema = new Schema([]);
+        $schema = new Schema();
 
         $this->describer->describe(Type::object(TranslatableMessage::class), $schema);
 

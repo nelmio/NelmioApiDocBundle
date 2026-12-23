@@ -11,8 +11,7 @@
 
 namespace Nelmio\ApiDocBundle\PropertyDescriber;
 
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Spec as OA;
 
 final class NullablePropertyDescriber implements PropertyDescriberInterface, PropertyDescriberAwareInterface
 {
@@ -23,7 +22,7 @@ final class NullablePropertyDescriber implements PropertyDescriberInterface, Pro
      */
     public function describe(array $types, OA\Schema $property, array $context = []): void
     {
-        if (Generator::UNDEFINED === $property->nullable) {
+        if (null === $property->nullable) {
             $property->nullable = true;
         }
 

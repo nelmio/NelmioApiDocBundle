@@ -13,16 +13,16 @@ namespace Nelmio\ApiDocBundle\Tests\Functional\Entity;
 
 use JMS\Serializer\Annotation as Serializer;
 use Nelmio\ApiDocBundle\Attribute\Model;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 class JMSDualComplex
 {
     #[Serializer\Type('integer')]
     private $id;
 
-    #[OA\Property(ref: new Model(type: JMSComplex::class))]
+    #[OAS\Property(schema: new OAS\Schema(ref: new Model(type: JMSComplex::class)))]
     private $complex;
 
-    #[OA\Property(ref: new Model(type: JMSUser::class))]
+    #[OAS\Property(schema: new OAS\Schema(ref: new Model(type: JMSUser::class)))]
     private $user;
 }

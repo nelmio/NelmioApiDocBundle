@@ -12,7 +12,7 @@
 namespace Nelmio\ApiDocBundle\RouteDescriber\RouteArgumentDescriber;
 
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OA;
 use Symfony\Component\HttpKernel\Attribute\MapUploadedFile;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
@@ -28,25 +28,16 @@ final class SymfonyMapUploadedFileDescriber implements RouteArgumentDescriberInt
         }
 
         $name = $attribute->name ?? $argumentMetadata->getName();
-        $body = Util::getChild($operation, OA\RequestBody::class);
+        $body = Util::getRequestBody($operation);
 
-        $mediaType = Util::getCollectionItem($body, OA\MediaType::class, [
-            'mediaType' => 'multipart/form-data',
-        ]);
+        $mediaType = Util::getMediaType($body, 'multipart/form-data');
 
-        /** @var OA\Schema $schema */
-        $schema = Util::getChild($mediaType, OA\Schema::class, [
-            'type' => 'object',
-        ]);
+        $schema = $mediaType->schema ??= new OA\Schema(type: 'object');
 
-        $property = Util::getCollectionItem($schema, OA\Property::class, ['property' => $name]);
+        $property = Util::getPropertySchema($schema, $name);
         if ($argumentMetadata->isVariadic() || 'array' === $argumentMetadata->getType()) {
             Util::modifyAnnotationValue($property, 'type', 'array');
-            Util::modifyAnnotationValue($property, 'items', new OA\Items([
-                '_context' => Util::createWeakContext($property->_context),
-                'type' => 'string',
-                'format' => 'binary',
-            ]));
+            Util::modifyAnnotationValue($property, 'items', new OA\Schema(type: 'string', format: 'binary'));
         } else {
             Util::modifyAnnotationValue($property, 'type', 'string');
             Util::modifyAnnotationValue($property, 'format', 'binary');
