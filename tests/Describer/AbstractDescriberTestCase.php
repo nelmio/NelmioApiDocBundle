@@ -13,6 +13,7 @@ namespace Nelmio\ApiDocBundle\Tests\Describer;
 
 use Nelmio\ApiDocBundle\Describer\DescriberInterface;
 use Nelmio\ApiDocBundle\OpenApiBuilder;
+use Nelmio\ApiDocBundle\Tests\DescribesSpecification;
 use OpenApi\Specification;
 use PHPUnit\Framework\TestCase;
 
@@ -34,6 +35,6 @@ abstract class AbstractDescriberTestCase extends TestCase
      */
     protected static function compile(Specification $specification): array
     {
-        return (new OpenApiBuilder())->build($specification);
+        return (new OpenApiBuilder())->build(DescribesSpecification::from($specification));
     }
 }

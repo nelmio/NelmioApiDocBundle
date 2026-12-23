@@ -48,6 +48,22 @@ final class Util
     }
 
     /**
+     * Adds an attribute to the specification (into the bucket of its type) and returns it.
+     *
+     * @template T of AttributeInterface
+     *
+     * @param T $attribute
+     *
+     * @return T
+     */
+    private static function add(Specification $specification, AttributeInterface $attribute): AttributeInterface
+    {
+        $specification->add($attribute);
+
+        return $attribute;
+    }
+
+    /**
      * The operation of a path and an HTTP method.
      */
     public static function getOperation(Specification $specification, string $path, string $method): OA\Operation
@@ -60,7 +76,7 @@ final class Util
             }
         }
 
-        return $specification->operations[] = new OA\Operation(path: $path, method: $method);
+        return self::add($specification, new OA\Operation(path: $path, method: $method));
     }
 
     /**
@@ -90,7 +106,7 @@ final class Util
         $pathItem = new OA\PathItem();
         $pathItem->path = $path;
 
-        return $specification->pathItems[] = $pathItem;
+        return self::add($specification, $pathItem);
     }
 
     public static function getTag(Specification $specification, string $name): OA\Tag
@@ -101,7 +117,7 @@ final class Util
             }
         }
 
-        return $specification->tags[] = new OA\Tag(name: $name);
+        return self::add($specification, new OA\Tag(name: $name));
     }
 
     public static function hasSchema(Specification $specification, string $name): bool
@@ -114,7 +130,7 @@ final class Util
      */
     public static function getSchema(Specification $specification, string $name): OA\Schema
     {
-        return self::findSchema($specification, $name) ?? ($specification->schemas[] = new OA\Schema(component: $name));
+        return self::findSchema($specification, $name) ?? self::add($specification, new OA\Schema(component: $name));
     }
 
     public static function getSecurityScheme(Specification $specification, string $name): OA\Security\Scheme
@@ -125,7 +141,7 @@ final class Util
             }
         }
 
-        return $specification->securitySchemes[] = new OA\Security\Scheme(component: $name);
+        return self::add($specification, new OA\Security\Scheme(component: $name));
     }
 
     /**
@@ -282,7 +298,7 @@ final class Util
 
         if (null !== $parsed->info) {
             if (null === $specification->info) {
-                $specification->info = $parsed->info;
+                $specification->add($parsed->info);
             } else {
                 self::mergeAttribute($specification->info, $parsed->info, $overwrite);
             }
@@ -293,7 +309,7 @@ final class Util
 
         foreach ($parsed->externalDocs as $externalDocs) {
             if ([] === $specification->externalDocs) {
-                $specification->externalDocs[] = $externalDocs;
+                $specification->add($externalDocs);
             } else {
                 self::mergeAttribute($specification->externalDocs[0], $externalDocs, $overwrite);
             }
@@ -301,7 +317,7 @@ final class Util
 
         foreach ($parsed->operations as $operation) {
             if (null === $operation->path || null === $operation->method) {
-                $specification->operations[] = $operation;
+                $specification->add($operation);
 
                 continue;
             }
@@ -311,7 +327,7 @@ final class Util
 
         foreach ($parsed->pathItems as $pathItem) {
             if (null === $pathItem->path) {
-                $specification->pathItems[] = $pathItem;
+                $specification->add($pathItem);
 
                 continue;
             }
@@ -331,7 +347,7 @@ final class Util
                 }
 
                 if (null === $existing) {
-                    $specification->{$bucket}[] = $component;
+                    $specification->add($component);
                 } else {
                     self::mergeAttribute($existing, $component, $overwrite);
                 }

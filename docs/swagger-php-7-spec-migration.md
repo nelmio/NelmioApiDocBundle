@@ -61,13 +61,13 @@ Facts this design relies on, all checked against 7.11.0:
 
 ```
 ApiDocGenerator::generate(): array
-  ├─ new Specification()                          (document under construction)
-  ├─ ModelRegistry(Specification)
-  ├─ DescriberInterface::describe(Specification)  (config, routes, attributes, security, ...)
-  ├─ ModelRegister: replace every #[Model] by a $ref to a registered component
-  ├─ ModelRegistry::registerSchemas()             (model describers fill components.schemas)
-  └─ OpenApiBuilder (configures a swagger-php Builder)
-        withSpecification(fn () => <the Specification above>)
+  └─ OpenApiBuilder (configures a swagger-php Builder, nothing is scanned)
+        withSpecification(fn (Specification $specification) =>   (the one swagger-php assembles)
+          ├─ ModelRegistry(Specification)
+          ├─ DescriberInterface::describe(Specification)  (config, routes, attributes, security, ...)
+          ├─ ModelRegister: replace every #[Model] by a $ref to a registered component
+          └─ ModelRegistry::registerSchemas()             (model describers fill components.schemas)
+        )
         augmenters = swagger-php defaults (tuned) + Nelmio augmenters + user augmenters
         compiler   = by `documentation.openapi` version (default stays 3.0.0)
         → compiled document array (what is cached and rendered)
@@ -277,16 +277,21 @@ All the steps of §7 are done on the branch. Notes on what the implementation ha
 
 * **Running the spec pipeline with the public `Builder` API only.** `OpenApiBuilder` configures, per build, a
   plain `OpenApi\Builder`: `setMode(Mode::SPEC)` (deprecated, no runtime notice, gone with 8.0) and a
-  `withSpecification()` hook that hands over the bundle's `Specification`. No source is scanned, so the
-  swagger-php resolver and augmenters only see what the describers built (plus the user attributes they read,
-  which keep their reflectors).
+  `withSpecification()` hook in which the describers write into the `Specification` swagger-php assembles
+  (`OpenApiBuilder::build()` takes the describing callable; `ApiDocGenerator` passes its generation step). No
+  source is scanned, so the swagger-php resolver and augmenters only see what the describers added (plus the
+  user attributes they read, which keep their reflectors). The FrankenPHP guarantee holds: each build gets a
+  fresh `Builder` and specification, and `ApiDocGenerator` keeps the document only once the build returns.
+* **Adding to the specification**: new operations, path items, tags, schemas, security schemes and the
+  attributes of the `documentation` configuration go through `Specification::add()`, which routes each
+  attribute into its bucket and rejects what does not belong there. Existing ones are merged in place.
 * **Default augmenters tuned to the classic output** (`OpenApiBuilder::configureAugmenters()`):
   `OperationIds` is removed (the bundle names operations after routes, as the classic `OperationId`
   processor was removed before), `Cleanup` is disabled (classic `CleanUnusedComponents` was opt-in; register
   `OpenApi\Augmenter\Cleanup` with the `nelmio_api_doc.augmenter` tag to enable it), `Tags` keeps every
-  declared tag, and `Types` only infers the type of schemas that come from user attributes (the ones the
-  bundle generates keep the type their describer gives them). `Types` is not subclassed: it runs wrapped in
-  `OpenApiPhp\KeepGeneratedSchemaTypes`, which resets the inferred type of the generated schemas.
+  declared tag. `Types` runs as it is: a schema with properties or items and no type gets `type: object` or
+  `type: array`, whether a user declared it or the bundle generated it (an output difference listed in
+  `UPGRADE-6.0.md`).
 * **Compilers**: swagger-php's own compilers, not subclassed. A request body on an operation whose method
   takes none (GET, HEAD, OPTIONS, TRACE) is dropped, with a warning, where the classic serializer kept it (an output
   difference listed in `UPGRADE-6.0.md`). An empty `paths` object is always written (`OpenApiBuilder` adds
@@ -295,11 +300,13 @@ All the steps of §7 are done on the branch. Notes on what the implementation ha
   group, so that a user-registered `Cleanup` (also `reduce`) still runs after them, as
   `CleanUnusedComponents` ran after the classic processors.
 * **Reading attributes**: `AttributeReader` uses an `OpenApi\Utils\AttributeFactory` through its public API
-  (`fromReflector()`, `resetTranslators()`, `withTranslators()`). It reads method and parameter attributes
-  without requiring them to form a complete operation (the swagger-php assembler throws on a parameter
-  attribute next to a lone response attribute): a translator (`OpenApiPhp\MethodLevelTranslator`) drops the
-  parameter attributes while the method is read, and the parameters are read on their own afterwards. It
-  throws when it finds a classic attribute.
+  (`fromReflector()`, `resetTranslators()`, `withTranslators()`). For a route's controller method, a
+  translator (`OpenApiPhp\RouteOperationTranslator`, adapted from nelmio/NelmioApiDocBundle#2849) gives the
+  attributes the operation of the route: the one declared on the method (completed with the route's path and
+  methods, dropped when it is another route's), or one added for the route's path and methods. The method and
+  parameter attributes then nest into it the normal way, and swagger-php's `OperationMethodsTranslator`
+  splits it per HTTP method. The describer merges each operation into the route's. It throws when it finds a
+  classic attribute.
 * **Merging** (`Util::mergeAttribute()`): a field is unset when it holds its declared default (`null`, or
   `Undefined::UNDEFINED` for `description`, `example`, `default`, `const`, ...), so an explicit `null`
   default or an explicit empty `security: []` survive a merge, as they did in the classic model.

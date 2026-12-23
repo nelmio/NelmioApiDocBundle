@@ -43,6 +43,7 @@ class BazingaFunctionalTest extends WebTestCase
             'properties' => [
                 '_links' => [
                     'readOnly' => true,
+                    'type' => 'object',
                     'properties' => [
                         'example' => [
                             'properties' => [
@@ -76,6 +77,7 @@ class BazingaFunctionalTest extends WebTestCase
                 ],
                 '_embedded' => [
                     'readOnly' => true,
+                    'type' => 'object',
                     'properties' => [
                         'route' => [
                             'type' => 'object',
@@ -96,6 +98,7 @@ class BazingaFunctionalTest extends WebTestCase
             'properties' => [
                 '_embedded' => [
                     'readOnly' => true,
+                    'type' => 'object',
                     'properties' => [
                         'embed_with_group' => [
                             'type' => 'object',
@@ -113,6 +116,7 @@ class BazingaFunctionalTest extends WebTestCase
             'properties' => [
                 '_embedded' => [
                     'readOnly' => true,
+                    'type' => 'object',
                     'properties' => [
                         'typed_bazinga_users' => [
                             'items' => [

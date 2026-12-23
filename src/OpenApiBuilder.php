@@ -11,11 +11,9 @@
 
 namespace Nelmio\ApiDocBundle;
 
-use Nelmio\ApiDocBundle\OpenApiPhp\KeepGeneratedSchemaTypes;
 use OpenApi\Augmenter\Cleanup;
 use OpenApi\Augmenter\OperationIds;
 use OpenApi\Augmenter\Tags;
-use OpenApi\Augmenter\Types;
 use OpenApi\Builder;
 use OpenApi\Builder\Mode;
 use OpenApi\Compiler\OpenApi30Compiler;
@@ -31,7 +29,7 @@ use Psr\Log\LoggerInterface;
  *
  * It holds the augmenters added with dependency injection; each build runs on a fresh swagger-php
  * `Builder`, so no state is shared between two builds. Only the public API of the `Builder` is used:
- * the specification is handed over with `withSpecification()`, nothing is scanned.
+ * nothing is scanned, the describers fill the specification it assembles from a `withSpecification()` hook.
  *
  * @internal
  */
@@ -75,22 +73,24 @@ final class OpenApiBuilder
     }
 
     /**
+     * Builds the OpenAPI document.
+     *
+     * @param callable(Specification): void $describe describes the API into the specification swagger-php
+     *                                                assembles (nothing is scanned, so it starts empty)
+     * @param string|null                   $version  the OpenAPI version, instead of the one described
+     *
      * @return array<string, mixed> the OpenAPI document
      */
-    public function build(Specification $specification, ?string $version = null): array
+    public function build(callable $describe, ?string $version = null): array
     {
-        $version ??= $specification->openapi->version ?? self::DEFAULT_VERSION;
-        self::assertSupported($version);
-
         $builder = (new Builder($this->logger))
             // the spec pipeline only, whatever the default mode (deprecated without a runtime notice; the only pipeline in swagger-php 8)
             ->setMode(Mode::SPEC)
-            ->setVersion($version)
-            ->withSpecification(static function (Specification $assembled) use ($specification): void {
-                // nothing is scanned: the specification is the one the describers built
-                foreach (get_object_vars($specification) as $property => $value) {
-                    $assembled->{$property} = $value;
-                }
+            ->withSpecification(static function (Specification $specification) use ($describe, $version): void {
+                $describe($specification);
+
+                $specification->openapi->version = $version ?? $specification->openapi->version ?? self::DEFAULT_VERSION;
+                self::assertSupported($specification->openapi->version);
             })
             ->withAugmenters($this->configureAugmenters(...));
 
@@ -153,20 +153,11 @@ final class OpenApiBuilder
             $pipeline->remove($class);
         }
 
-        // The schemas the bundle generates keep the type their describer gives them, as with the
-        // classic pipeline; the ones users declare get the type swagger-php infers.
-        $types = $pipeline->get(Types::class);
-        if (null !== $types) {
-            $pipeline->insert(new KeepGeneratedSchemaTypes($types), Types::class);
-            $pipeline->remove($types);
-        }
-
         foreach ($this->augmenters as [$augmenter, $before]) {
             if (null === $before) {
                 $pipeline->add($augmenter);
             } else {
-                // the bundle runs `Types` wrapped, an augmenter added before it goes before the wrapper
-                $pipeline->insert($augmenter, is_a(Types::class, $before, true) && null !== $types ? KeepGeneratedSchemaTypes::class : $before);
+                $pipeline->insert($augmenter, $before);
             }
         }
     }

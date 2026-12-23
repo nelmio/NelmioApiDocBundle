@@ -67,7 +67,7 @@ final class OpenApiPhpDescriber
             ];
 
             $annotations = [
-                ...$reader->readMethod($reflectedMethod),
+                ...$reader->readRouteMethod($reflectedMethod, $path, $supportedHttpMethods),
                 ...$this->getNelmioAttributes($reflectedMethod),
             ];
 
@@ -79,6 +79,8 @@ final class OpenApiPhpDescriber
                     if (null !== $annotation->path && $path !== $annotation->path) {
                         continue;
                     }
+
+                    $this->nameParameters($annotation);
 
                     foreach ($this->getOperationMethods($annotation, $supportedHttpMethods) as $httpMethod) {
                         $operation = Util::getOperation($specification, $path, $httpMethod);
@@ -217,6 +219,18 @@ final class OpenApiPhpDescriber
         $copy->methods = null;
 
         return $copy;
+    }
+
+    /**
+     * Names the parameters declared on a method parameter after it, when they have no name.
+     */
+    private function nameParameters(OA\Operation $operation): void
+    {
+        foreach ($operation->parameters ?? [] as $parameter) {
+            if (null === $parameter->name && null === $parameter->ref && $parameter->getReflector() instanceof \ReflectionParameter) {
+                $parameter->name = $parameter->getReflector()->getName();
+            }
+        }
     }
 
     private function mergeIntoOperation(OA\Operation $operation, AttributeInterface $annotation): void

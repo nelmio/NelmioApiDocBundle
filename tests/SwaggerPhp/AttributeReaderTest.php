@@ -27,17 +27,43 @@ class AttributeReaderTest extends TestCase
         self::assertInstanceOf(OA\Property::class, $attributes[0]);
     }
 
-    public function testMethodAttributesDoNotHaveToFormAnOperation(): void
+    public function testRouteMethodAttributesNestIntoTheOperationOfTheRoute(): void
     {
-        // the swagger-php assembler rejects a parameter attribute next to a lone response attribute
-        $attributes = (new AttributeReader())->readMethod(new \ReflectionMethod(SpecAttributes::class, 'show'));
+        // the method declares no operation: the route's is added, and the method and parameter attributes nest into it
+        $attributes = (new AttributeReader())->readRouteMethod(new \ReflectionMethod(SpecAttributes::class, 'show'), '/items/{id}', ['get']);
 
-        self::assertCount(2, $attributes);
-        self::assertInstanceOf(OA\Response::class, $attributes[0]);
-        self::assertInstanceOf(OA\Parameter::class, $attributes[1]);
-        $reflector = $attributes[1]->getReflector();
+        self::assertCount(1, $attributes);
+        $operation = $attributes[0];
+        self::assertInstanceOf(OA\Operation::class, $operation);
+        self::assertSame('/items/{id}', $operation->path);
+        self::assertSame('get', $operation->method);
+        self::assertCount(1, $operation->responses ?? []);
+        self::assertCount(1, $operation->parameters ?? []);
+        $reflector = $operation->parameters[0]->getReflector();
         self::assertInstanceOf(\ReflectionParameter::class, $reflector);
         self::assertSame('id', $reflector->getName());
+    }
+
+    public function testRouteMethodAttributesAreSplitPerHttpMethod(): void
+    {
+        $attributes = (new AttributeReader())->readRouteMethod(new \ReflectionMethod(SpecAttributes::class, 'show'), '/items/{id}', ['get', 'post']);
+
+        self::assertSame(['get', 'post'], array_map(static fn (object $operation): ?string => $operation instanceof OA\Operation ? $operation->method : null, $attributes));
+        foreach ($attributes as $operation) {
+            self::assertInstanceOf(OA\Operation::class, $operation);
+            self::assertCount(1, $operation->responses ?? []);
+            self::assertCount(1, $operation->parameters ?? []);
+        }
+    }
+
+    public function testAnOperationOfAnotherPathIsDropped(): void
+    {
+        $attributes = (new AttributeReader())->readRouteMethod(new \ReflectionMethod(SpecAttributes::class, 'other'), '/items', ['get']);
+
+        self::assertCount(1, $attributes);
+        self::assertInstanceOf(OA\Operation::class, $attributes[0]);
+        self::assertSame('/items', $attributes[0]->path);
+        self::assertNotSame('Another route', $attributes[0]->summary);
     }
 
     public static function provideClassicAttributes(): \Generator
@@ -70,7 +96,7 @@ class AttributeReaderTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('is used on the parameter "$id" of "'.ClassicAttributes::class.'::parameter()"');
 
-        (new AttributeReader())->readMethod(new \ReflectionMethod(ClassicAttributes::class, 'parameter'));
+        (new AttributeReader())->readRouteMethod(new \ReflectionMethod(ClassicAttributes::class, 'parameter'), '/', ['get']);
     }
 }
 
@@ -81,6 +107,11 @@ class SpecAttributes
 
     #[OA\Response(response: 200, description: 'The item')]
     public function show(#[OA\Parameter\Path] int $id): void
+    {
+    }
+
+    #[OA\Operation\Get(path: '/elsewhere', summary: 'Another route')]
+    public function other(): void
     {
     }
 }

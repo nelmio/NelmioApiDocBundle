@@ -26,7 +26,7 @@ class OpenApiBuilderTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('OpenAPI version "2.0" is not supported.');
 
-        (new OpenApiBuilder())->build($this->specification(), '2.0');
+        (new OpenApiBuilder())->build(DescribesSpecification::from($this->specification()), '2.0');
     }
 
     public function testAnAddedAugmenterRuns(): void
@@ -34,7 +34,7 @@ class OpenApiBuilderTest extends TestCase
         $builder = new OpenApiBuilder();
         $builder->addAugmenter(new RenameInfoAugmenter());
 
-        self::assertSame('Renamed', $builder->build($this->specification())['info']['title']);
+        self::assertSame('Renamed', $builder->build(DescribesSpecification::from($this->specification()))['info']['title']);
     }
 
     public function testARemovedAugmenterDoesNotRun(): void
@@ -47,19 +47,19 @@ class OpenApiBuilderTest extends TestCase
         self::assertArrayNotHasKey('description', $this->declaredSchema($builder));
     }
 
-    public function testTheTypeOfSchemasDeclaredByUsersIsInferred(): void
+    public function testTheTypeOfSchemasIsInferred(): void
     {
         $specification = $this->specification();
-        // a schema with properties and no type is an object, unless the bundle generated it (no reflector)
+        // a schema with properties and no type is an object, whether a user declared it or the bundle generated it
         $declared = new OA\Schema(component: 'Declared', properties: [new OA\Property(property: 'id', schema: new OA\Schema(type: 'integer'))]);
         $declared->setReflector(new \ReflectionClass(DeclaredModel::class));
         $generated = new OA\Schema(component: 'Generated', properties: [new OA\Property(property: 'id', schema: new OA\Schema(type: 'integer'))]);
         $specification->schemas = [$declared, $generated];
 
-        $schemas = (new OpenApiBuilder())->build($specification)['components']['schemas'];
+        $schemas = (new OpenApiBuilder())->build(DescribesSpecification::from($specification))['components']['schemas'];
 
         self::assertSame('object', ((array) $schemas['Declared'])['type'] ?? null);
-        self::assertArrayNotHasKey('type', (array) $schemas['Generated']);
+        self::assertSame('object', ((array) $schemas['Generated'])['type'] ?? null);
     }
 
     public function testAnAugmenterCanBeAddedBeforeTypes(): void
@@ -81,7 +81,7 @@ class OpenApiBuilderTest extends TestCase
 
     public function testEmptyPathsAreWritten(): void
     {
-        $document = (new OpenApiBuilder())->build($this->specification());
+        $document = (new OpenApiBuilder())->build(DescribesSpecification::from($this->specification()));
 
         self::assertEquals(new \stdClass(), $document['paths']);
         self::assertSame(['openapi', 'info', 'paths'], array_keys($document));
@@ -97,7 +97,7 @@ class OpenApiBuilderTest extends TestCase
         $declared->setReflector(new \ReflectionClass(DeclaredModel::class));
         $specification->schemas = [$declared];
 
-        return (array) $builder->build($specification)['components']['schemas']['Declared'];
+        return (array) $builder->build(DescribesSpecification::from($specification))['components']['schemas']['Declared'];
     }
 
     /**
@@ -110,7 +110,7 @@ class OpenApiBuilderTest extends TestCase
         $declared->setReflector(new \ReflectionClass(DeclaredModel::class));
         $specification->schemas = [$declared];
 
-        return (array) $builder->build($specification)['components']['schemas']['Declared'];
+        return (array) $builder->build(DescribesSpecification::from($specification))['components']['schemas']['Declared'];
     }
 
     private function specification(): Specification

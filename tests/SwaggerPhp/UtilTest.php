@@ -13,6 +13,7 @@ namespace Nelmio\ApiDocBundle\Tests\SwaggerPhp;
 
 use Nelmio\ApiDocBundle\OpenApiBuilder;
 use Nelmio\ApiDocBundle\OpenApiPhp\Util;
+use Nelmio\ApiDocBundle\Tests\DescribesSpecification;
 use OpenApi\Augmenter;
 use OpenApi\Spec as OA;
 use OpenApi\Specification;
@@ -880,6 +881,6 @@ class UtilTest extends TestCase
         $builder->removeAugmenter(Augmenter\Tags::class);
 
         // decoded from JSON, as the classic test did
-        return json_decode(json_encode($builder->build($specification), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
+        return json_decode(json_encode($builder->build(DescribesSpecification::from($specification)), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
     }
 }

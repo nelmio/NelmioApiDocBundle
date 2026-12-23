@@ -104,7 +104,21 @@ final class ApiDocGenerator implements ResetInterface
 
         // Keep the document in a local variable until generation succeeds so a failed
         // generation cannot poison subsequent requests (FrankenPHP / long-lived workers).
-        $specification = new Specification();
+        $builder = $this->builder ?? new OpenApiBuilder($this->logger);
+        $openApi = $builder->build($this->describe(...), $this->openApiVersion);
+
+        if (isset($item)) {
+            $this->cacheItemPool->save($item->set($openApi));
+        }
+
+        return $this->openApi = $openApi;
+    }
+
+    /**
+     * Describes the API into the specification swagger-php assembles for one build.
+     */
+    private function describe(Specification $specification): void
+    {
         $modelRegistry = new ModelRegistry($this->modelDescribers, $specification, $this->alternativeNames);
         if (null !== $this->logger) {
             $modelRegistry->setLogger($this->logger);
@@ -123,15 +137,6 @@ final class ApiDocGenerator implements ResetInterface
 
         // Calculate the associated schemas
         $modelRegistry->registerSchemas();
-
-        $builder = $this->builder ?? new OpenApiBuilder($this->logger);
-        $openApi = $builder->build($specification, $this->openApiVersion);
-
-        if (isset($item)) {
-            $this->cacheItemPool->save($item->set($openApi));
-        }
-
-        return $this->openApi = $openApi;
     }
 
     public function reset(): void
