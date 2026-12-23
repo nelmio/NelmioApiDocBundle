@@ -85,6 +85,8 @@ Customizing the documentation of the uploaded file can be done by adding the ``#
             ],
         )]
 
+When the argument accepts multiple files (``array $files`` or ``UploadedFile ...$files``), the documented property name ends with ``[]``. Use ``files[]`` as the ``property`` to customize it.
+
 Complete example
 ----------------------
 
