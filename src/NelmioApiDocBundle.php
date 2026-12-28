@@ -14,7 +14,9 @@ namespace Nelmio\ApiDocBundle;
 use Nelmio\ApiDocBundle\DependencyInjection\Compiler\ConfigurationPass;
 use Nelmio\ApiDocBundle\DependencyInjection\Compiler\CustomProcessorPass;
 use Nelmio\ApiDocBundle\DependencyInjection\Compiler\PhpDocExtractorPass;
+use Nelmio\ApiDocBundle\DependencyInjection\Compiler\SerializerDefaultGroupsPass;
 use Nelmio\ApiDocBundle\DependencyInjection\Compiler\TagDescribersPass;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
@@ -26,6 +28,8 @@ final class NelmioApiDocBundle extends Bundle
         $container->addCompilerPass(new TagDescribersPass());
         $container->addCompilerPass(new PhpDocExtractorPass());
         $container->addCompilerPass(new CustomProcessorPass());
+        // Must run before Symfony's SerializerPass, which removes the "serializer.default_context" parameter
+        $container->addCompilerPass(new SerializerDefaultGroupsPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 1);
     }
 
     /**

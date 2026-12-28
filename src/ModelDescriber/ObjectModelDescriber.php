@@ -41,6 +41,7 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
     /** @var (NameConverterInterface&AdvancedNameConverterInterface)|null */
     private ?NameConverterInterface $nameConverter;
     private bool $useValidationGroups;
+    private bool $enableDefaultGroups;
 
     /**
      * @param (NameConverterInterface&AdvancedNameConverterInterface)|null $nameConverter
@@ -53,6 +54,7 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
         ?NameConverterInterface $nameConverter = null,
         bool $useValidationGroups = false,
         ?ClassMetadataFactoryInterface $classMetadataFactory = null,
+        bool $enableDefaultGroups = false,
     ) {
         $this->propertyInfo = $propertyInfo;
         $this->propertyDescriber = $propertyDescribers;
@@ -60,6 +62,7 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
         $this->nameConverter = $nameConverter;
         $this->useValidationGroups = $useValidationGroups;
         $this->classMetadataFactory = $classMetadataFactory;
+        $this->enableDefaultGroups = $enableDefaultGroups;
     }
 
     public function describe(Model $model, OA\Schema $schema): void
@@ -75,6 +78,11 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
         $modelGroups = null !== $model->getGroups() ? array_filter($model->getGroups(), 'is_string') : null;
 
         $context = ['serializer_groups' => $modelGroups];
+
+        // Literal value of AbstractNormalizer::ENABLE_DEFAULT_GROUPS, which only exists since symfony/serializer 8.2
+        if ((bool) ($model->getSerializationContext()['enable_default_groups'] ?? $this->enableDefaultGroups)) {
+            $context['enable_default_groups'] = true;
+        }
 
         $reflClass = new \ReflectionClass($class);
         $annotationsReader = new AnnotationsReader(
