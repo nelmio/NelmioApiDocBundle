@@ -77,12 +77,11 @@ class ObjectModelDescriber implements ModelDescriberInterface, ModelRegistryAwar
 
         $modelGroups = null !== $model->getGroups() ? array_filter($model->getGroups(), 'is_string') : null;
 
-        $context = ['serializer_groups' => $modelGroups];
-
-        // Literal value of AbstractNormalizer::ENABLE_DEFAULT_GROUPS, which only exists since symfony/serializer 8.2
-        if ((bool) ($model->getSerializationContext()['enable_default_groups'] ?? $this->enableDefaultGroups)) {
-            $context['enable_default_groups'] = true;
-        }
+        $context = [
+            'serializer_groups' => $modelGroups,
+            // Literal value of AbstractNormalizer::ENABLE_DEFAULT_GROUPS, which only exists since symfony/serializer 8.2
+            'enable_default_groups' => (bool) ($model->getSerializationContext()['enable_default_groups'] ?? $this->enableDefaultGroups),
+        ];
 
         $reflClass = new \ReflectionClass($class);
         $annotationsReader = new AnnotationsReader(
