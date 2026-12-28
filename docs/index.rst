@@ -451,6 +451,16 @@ General PHP objects
     It supports doctrine attributes, type hints, and even PHP doc blocks.
     It does also support serialization groups when using the Symfony serializer.
 
+    With Symfony 8.2 or higher, the ``enable_default_groups`` option of the serializer is supported as well: properties
+    without groups are documented when the ``Default`` group (or the short class name) is requested. It is read from
+    ``framework.serializer.default_context`` and can be overridden per model with ``serializationContext``:
+
+    .. configuration-block::
+
+        .. code-block:: php-attributes
+
+            #[OA\Response(response: 200, content: new Model(type: UserDto::class, groups: ['Default'], serializationContext: ['enable_default_groups' => true]))]
+
     **If you're using the JMS Serializer**, the metadata of the JMS serializer are used by default to describe your
     models. Additional information is extracted from the PHP doc block comment,
     but the property types must be specified in the JMS attributes.
