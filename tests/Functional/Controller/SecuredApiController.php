@@ -27,6 +27,7 @@ class SecuredApiController
     }
 
     #[Route('/article', methods: 'POST')]
+    #[IsGranted('ROLE_USER')]
     #[IsGranted('ROLE_ADMIN')]
     public function newArticleAction(Article $newArticle): void
     {

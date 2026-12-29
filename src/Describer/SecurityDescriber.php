@@ -106,7 +106,7 @@ final class SecurityDescriber implements DescriberInterface
 
             $operation->security = [];
             foreach ($this->securitySchemes as $name => $securityScheme) {
-                $operation->security[] = [$name => array_unique(array_values($scopes))];
+                $operation->security[] = [$name => array_values(array_unique($scopes))];
             }
         }
     }
